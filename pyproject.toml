@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "reguard"
-version = "0.8.0"
+version = "0.8.1"
 description = "Reguard for your Python server: one WSGI, ASGI or Django middleware serves /_s/*, adds the script tag, verifies verdicts, can block, and sends request summaries (hashes and shapes only)."
 readme = "README.md"
 license = "MIT"

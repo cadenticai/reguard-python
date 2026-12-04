@@ -123,9 +123,12 @@ from reguard.testing import claim, test_key, verdict_cookie
 
 key = test_key("shop")  # pass it as key=... or REGUARD_KEY
 flagged = verdict_cookie(key, claims=[claim("unauthorized_extraction", "alert")])
-assert client.get("/api/items", headers={"cookie": flagged}).status_code == 429
+
+client = app.test_client(use_cookies=False)  # Flask: else its cookie jar replaces your Cookie header
+assert client.get("/api/items", headers={"Cookie": flagged}).status_code == 429
 ```
 
-`verdict_cookie(key)` with no claims makes a clean visitor.
+`verdict_cookie(key)` with no claims makes a clean visitor. Django's test `Client` takes it as
+`client.get(path, HTTP_COOKIE=flagged)`; Starlette's `TestClient` as `headers={"cookie": flagged}`.
 
 Full guide: https://reguard.site/docs/python/. Python 3.9 or newer. No dependencies.

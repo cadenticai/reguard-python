@@ -103,7 +103,7 @@ QUIET = {"requests": False}  # no summaries
 def test_site_and_exports() -> None:
     assert reguard.wsgi(lambda e, s: [], key=KEY, collect=QUIET).site == "shop"
     assert reguard.asgi(lambda *a: None, key=KEY, collect=QUIET).site == "shop"
-    assert reguard.__version__ == "0.8.0"
+    assert reguard.__version__ == "0.8.1"
 
 
 class TestServingReguard:
