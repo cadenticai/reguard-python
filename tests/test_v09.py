@@ -422,7 +422,7 @@ class TestOnTheMiddleware:
 # ---------------------------------------------------------------------------------------------
 
 T = 1_800_000_000
-SECRET = "whsec_test"
+SECRET = "rgwh_test"
 EVENT = {"id": "evt_1", "type": "visitor.caught", "created": T, "site": "shop", "data": {"visitor": {"id": VID}}}
 BODY = json.dumps(EVENT)
 
@@ -447,11 +447,11 @@ class TestVerifyWebhook:
             assert reguard.verify_webhook(payload, sig, SECRET) == EVENT
         assert reguard.verify_webhook(BODY, [sig, "t=1,v1=" + "0" * 64], SECRET) == EVENT  # repeated headers: the first
         assert reguard.verify_webhook(BODY, sig.encode("latin-1"), SECRET) == EVENT  # an ASGI header value
-        assert reguard.verify_webhook(BODY, sign_webhook(b"whsec_bytes", BODY), b"whsec_bytes") == EVENT
-        monkeypatch.setenv("REGUARD_WEBHOOK_SECRET", "whsec_env")
-        assert reguard.verify_webhook(BODY, sign_webhook("whsec_env", BODY)) == EVENT
+        assert reguard.verify_webhook(BODY, sign_webhook(b"rgwh_bytes", BODY), b"rgwh_bytes") == EVENT
+        monkeypatch.setenv("REGUARD_WEBHOOK_SECRET", "rgwh_env")
+        assert reguard.verify_webhook(BODY, sign_webhook("rgwh_env", BODY)) == EVENT
         # An empty secret counts as unset, as in Node and Go: the environment's is used.
-        assert reguard.verify_webhook(BODY, sign_webhook("whsec_env", BODY), "") == EVENT
+        assert reguard.verify_webhook(BODY, sign_webhook("rgwh_env", BODY), "") == EVENT
         monkeypatch.delenv("REGUARD_WEBHOOK_SECRET")
         assert verify(BODY, sig, "", now=None) == "missing_secret"
 
@@ -460,7 +460,7 @@ class TestVerifyWebhook:
         sig = sign_webhook(SECRET, BODY, T)
         assert verify(BODY, sig) == "ok"
         assert verify(BODY.replace("evt_1", "evt_2"), sig) == "bad_signature"
-        assert verify(BODY, sig, "whsec_other") == "bad_signature"
+        assert verify(BODY, sig, "rgwh_other") == "bad_signature"
         assert verify(BODY + " ", sig) == "bad_signature"  # the raw body, byte for byte
         assert [verify(BODY, sig, now=T + d) for d in (300, 301, -300, -301)] == ["ok", "expired", "ok", "expired"]
         assert [verify(BODY, sig, now=T + 86_400, tolerance=t) for t in (0, -1, 86_400, 86_399)] == ["ok", "ok", "ok", "expired"]
@@ -520,9 +520,9 @@ class TestTestingHelpers:
         assert sign_webhook(SECRET, BODY.encode(), T) == header
         fresh = int(sign_webhook(SECRET, BODY).split(",")[0][2:])  # default: now
         assert abs(fresh - time.time()) <= 2
-        both = sign_webhook([SECRET, "whsec_old"], BODY, T)
+        both = sign_webhook([SECRET, "rgwh_old"], BODY, T)
         assert both.startswith(header + ",v1=") and len(both.split(",")) == 3
-        assert verify(BODY, both, "whsec_old") == "ok"
+        assert verify(BODY, both, "rgwh_old") == "ok"
         assert reguard.testing.__all__ == ["test_key", "claim", "verdict_cookie", "sign_webhook"]
 
     def test_verdict_cookie_names_the_visitor_last(self) -> None:

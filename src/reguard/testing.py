@@ -71,6 +71,6 @@ def sign_webhook(secret: Union[Secret, Sequence[Secret]], payload: Body, timesta
     without Reguard. A list of secrets signs with each, as deliveries are during a secret rotation.
 
         body = json.dumps({"id": "evt_1", "type": "visitor.caught", "created": 0, "site": "shop", "data": {}})
-        client.post("/hooks/reguard", data=body, headers={"Reguard-Signature": sign_webhook("whsec_test", body)})
+        client.post("/hooks/reguard", data=body, headers={"Reguard-Signature": sign_webhook("rgwh_test", body)})
     """
     return sign_webhook_payload(secret, payload, math.floor(time.time()) if timestamp is None else timestamp)
