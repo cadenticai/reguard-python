@@ -324,9 +324,10 @@ def test_render_script_tag(case: Dict[str, Any]) -> None:
 @pytest.mark.parametrize("case", V["testCookie"], ids=_ids(V["testCookie"], "sid"))
 def test_test_cookie(case: Dict[str, Any]) -> None:
     claims = [reguard.testing.claim(c["label"], c["stage"], c["rule"]) for c in case["claims"]]
-    assert reguard.testing.verdict_cookie(KEY, claims=claims, sid=case["sid"], issued_at=case["issuedAt"]) == case["out"]
+    visitor = case.get("visitor")
+    assert reguard.testing.verdict_cookie(KEY, claims=claims, sid=case["sid"], issued_at=case["issuedAt"], visitor=visitor) == case["out"]
     # Claims given as dicts make the same bytes.
-    assert reguard.testing.verdict_cookie(KEY, claims=case["claims"], sid=case["sid"], issued_at=case["issuedAt"]) == case["out"]
+    assert reguard.testing.verdict_cookie(KEY, claims=case["claims"], sid=case["sid"], issued_at=case["issuedAt"], visitor=visitor) == case["out"]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -530,6 +531,102 @@ def test_scenarios(scenario: Dict[str, Any], flavor: str) -> None:
         )
     mw.close()
     assert got == scenario["expect"]
+
+
+# ---------------------------------------------------------------------------------------------
+# 0.9: the visitor on verdicts, webhook signatures, the visitors API's requests
+# ---------------------------------------------------------------------------------------------
+
+
+@covers("verdictVisitor")
+@pytest.mark.parametrize("case", V["verdictVisitor"], ids=_ids(V["verdictVisitor"], "visitor"))
+def test_verdict_visitor(case: Dict[str, Any]) -> None:
+    cookie = case["cookie"]
+    p = s.verify_verdict(SECRET, s.cookie_value(cookie, "_sv"), site=SITE, sid=s.cookie_value(cookie, "_s"), now=case["now"])
+    assert p is not None
+    assert Verdict.from_payload(p).visitor == case["visitor"]
+
+
+@covers("pushedVisitor")
+@pytest.mark.parametrize("flavor", ["wsgi", "asgi"])
+@pytest.mark.parametrize("case", V["pushedVisitor"], ids=[c["cookie"] for c in V["pushedVisitor"]])
+def test_pushed_visitor(case: Dict[str, Any], flavor: str) -> None:
+    """The collector answers a batch of summaries with ``reply``; the next request from that session carries its visitor."""
+    seen: List[Optional[reguard.Verdict]] = []
+
+    def wsgi_app(environ: Dict[str, Any], start_response: Any) -> Any:
+        seen.append(reguard.verdict(environ))
+        start_response("200 OK", [("content-type", "application/json")])
+        return [b"{}"]
+
+    async def asgi_app(scope: Dict[str, Any], receive: Any, send: Any) -> None:
+        seen.append(reguard.verdict(scope))
+        await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/json")]})
+        await send({"type": "http.response.body", "body": b"{}"})
+
+    transport = FakeTransport(server_reply=case["reply"])
+    opts = dict(BASE, transport=transport)
+    mw = reguard.wsgi(wsgi_app, **opts) if flavor == "wsgi" else reguard.asgi(asgi_app, **opts)
+    call = call_wsgi if flavor == "wsgi" else call_asgi
+    call(mw, "GET", "/api/x", {"cookie": case["cookie"]})  # summarized...
+    mw.flush()  # ...and the collector's reply to that batch absorbed
+    call(mw, "GET", "/api/x", {"cookie": case["cookie"]})
+    mw.close()
+    assert transport.batches()
+    pushed = seen[-1]
+    assert pushed is not None and pushed.source == "server"
+    assert pushed.visitor == case["visitor"]
+
+
+WH = V["webhookSignature"]
+
+
+@covers("webhookSignature")
+@pytest.mark.parametrize("as_bytes", [False, True], ids=["str", "bytes"])
+@pytest.mark.parametrize("case", WH["cases"], ids=_ids(WH["cases"], "name"))
+def test_webhook_signature(case: Dict[str, Any], as_bytes: bool, monkeypatch: Any) -> None:
+    monkeypatch.delenv("REGUARD_WEBHOOK_SECRET", raising=False)  # a null secret is a missing one
+    options: Dict[str, Any] = {"now": case["now"]}
+    if "tolerance" in case:
+        options["tolerance"] = case["tolerance"]
+    payload = case["payload"].encode("utf-8") if as_bytes else case["payload"]
+    try:
+        event = reguard.verify_webhook(payload, case["header"], case["secret"], **options)
+        got: Dict[str, Any] = {"ok": True, "id": event["id"]}
+    except reguard.WebhookError as e:
+        got = {"ok": False, "code": e.code}
+    assert got == case["out"]
+
+
+def test_sign_webhook_makes_the_vector_headers() -> None:
+    valid, rotation = WH["cases"][0], WH["cases"][1]
+    t = int(valid["header"].split(",")[0][2:])
+    assert reguard.testing.sign_webhook(WH["secret"], valid["payload"], timestamp=t) == valid["header"]
+    assert reguard.testing.sign_webhook([WH["secret"], WH["previous"]], rotation["payload"], t) == rotation["header"]
+
+
+@covers("apiRequests")
+@pytest.mark.parametrize("case", V["apiRequests"], ids=[f"{c['call']} {json.dumps(c['args'])}" for c in V["apiRequests"]])
+def test_api_requests(case: Dict[str, Any]) -> None:
+    seen: List[Dict[str, Any]] = []
+
+    def transport(method: str, url: str, headers: Dict[str, str], body: Optional[bytes]) -> Any:
+        authorization = next((v for k, v in headers.items() if k.lower() == "authorization"), None)
+        seen.append({"method": method, "url": url, "authorization": authorization, "body": body})
+        reply = {"visitor": {"id": case["args"].get("id"), "caught": False}} if case["call"] == "visitor" else {"events": [], "next": None, "hasMore": False}
+        return 200, [("content-type", "application/json")], json.dumps(reply).encode()
+
+    client = reguard.Client(key=KEY, collector=case["collector"], transport=transport)
+    try:
+        if case["call"] == "visitor":
+            client.visitor(case["args"]["id"])
+        else:
+            client.events(**case["args"])
+        got: Dict[str, Any] = {"request": {"url": seen[0]["url"], "authorization": seen[0]["authorization"]} if seen else None}
+    except reguard.ApiError as e:
+        got = {"request": seen[0] if seen else None, "error": e.status}
+    assert got == case["out"]
+    assert all(c["method"] == "GET" and c["body"] is None for c in seen)
 
 
 def test_every_section_is_covered() -> None:

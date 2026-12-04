@@ -17,6 +17,10 @@ It reads REGUARD_KEY from the environment, and then:
 4. Sends Reguard short summaries of the requests you serve: keyed hashes and coarse shapes, never
    values, so it can see scraping and probing across a visit.
 
+A verdict names its visitor (``verdict.visitor``): look it up with ``reguard.Client().visitor(id)``,
+poll the event feed with ``reguard.Client().events(after=...)``, or verify webhook deliveries with
+``reguard.verify_webhook(body, signature)``.
+
 Options are checked when the middleware is created: a mistake raises ``reguard.ConfigError`` at
 startup instead of quietly switching protection off. It never raises into your request handling and
 never delays a response: summaries are queued and sent from a background thread. With no key
@@ -28,10 +32,23 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Optional
 
 from ._access import decision_of, verdict_of
+from ._api import (
+    ApiError,
+    Client,
+    Event,
+    EventsPage,
+    EventType,
+    ReturnReason,
+    VisitorCatch,
+    VisitorLink,
+    VisitorReturn,
+    VisitorStatus,
+    verify_webhook,
+)
 from ._asgi import ASGIMiddleware
 from ._config import BlockOptions, ClientIpMode, CollectOptions, ConfigError, Label, Options, PaceOptions, PaceRate, Reason, Stage, Transport
 from ._engine import Claim, Decision, Status, Verdict
-from ._shared import format_site_key, parse_site_key
+from ._shared import WebhookError, WebhookErrorCode, format_site_key, parse_site_key
 from ._wsgi import WSGIMiddleware
 
 if TYPE_CHECKING:
@@ -40,7 +57,7 @@ if TYPE_CHECKING:
     from ._asgi import ASGIApp
     from ._wsgi import WSGIApp
 
-__version__ = "0.8.1"
+__version__ = "0.9.0"
 __all__ = [
     "wsgi",
     "asgi",
@@ -65,6 +82,19 @@ __all__ = [
     "Transport",
     "parse_site_key",
     "format_site_key",
+    "Client",
+    "ApiError",
+    "verify_webhook",
+    "WebhookError",
+    "WebhookErrorCode",
+    "VisitorStatus",
+    "VisitorCatch",
+    "VisitorReturn",
+    "VisitorLink",
+    "ReturnReason",
+    "Event",
+    "EventType",
+    "EventsPage",
     "__version__",
 ]
 

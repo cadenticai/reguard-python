@@ -29,7 +29,7 @@ import time
 import weakref
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import Any, Callable, Dict, List, Literal, Mapping, NamedTuple, Optional, Sequence, Tuple, TypedDict, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Literal, Mapping, NamedTuple, Optional, Sequence, Tuple, TypedDict, Union
 
 from . import _health
 from ._config import BLOCK_REASONS, BlockConfig, ConfigError, Label, Reason, Stage, Transport, check_options
@@ -56,6 +56,7 @@ from ._shared import (
     is_public_ip,
     is_source_map_path,
     is_speculative_headers,
+    is_visitor_id,
     js_trim,
     keyed_hash,
     matches_both,
@@ -73,6 +74,9 @@ from ._shared import (
     verify_verdict,
     watchworthy,
 )
+
+if TYPE_CHECKING:
+    from ._api import Client
 
 DEFAULT_COLLECTOR = "https://api.reguard.site"
 PREFIX = "/_s"
@@ -229,7 +233,9 @@ class Verdict:
     """
     What Reguard concluded about the visitor, verified with your site key. ``source`` says where the
     claims came from: the visitor's browser (a signed cookie), your server's summaries (claims the
-    collector pushed back), or both.
+    collector pushed back), or both. ``visitor`` is the visitor's id (``vis_…``; collector 0.9+, None
+    from older ones): stable across its page loads and signed by Reguard. Look it up with
+    ``reguard.Client().visitor(id)``, or match it to webhook events.
     """
 
     sid: str
@@ -239,6 +245,7 @@ class Verdict:
     exp: int
     v: int = 1
     source: VerdictSource = "browser"
+    visitor: Optional[str] = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "claims", tuple(_claim(c) for c in self.claims))
@@ -246,7 +253,8 @@ class Verdict:
     @classmethod
     def from_payload(cls, p: Mapping[str, Any], source: VerdictSource = "browser") -> "Verdict":
         claims = tuple(_claim(c) for c in (p.get("claims") or []) if isinstance(c, Mapping))
-        return cls(sid=p.get("sid"), site=p.get("site"), outcome=p.get("outcome"), claims=claims, exp=p.get("exp"), v=p.get("v", 1), source=source)  # type: ignore[arg-type]
+        vid = p.get("vid")
+        return cls(sid=p.get("sid"), site=p.get("site"), outcome=p.get("outcome"), claims=claims, exp=p.get("exp"), v=p.get("v", 1), source=source, visitor=vid if is_visitor_id(vid) else None)  # type: ignore[arg-type]
 
     def flagged(self, labels: Union[Sequence[str], str, None] = None, min_stage: str = "candidate") -> bool:
         """
@@ -258,7 +266,7 @@ class Verdict:
         return any(STAGE_RANK.get(c.stage, -1) >= rank and (want is None or c.label in want) for c in self.claims)
 
     def to_dict(self) -> Dict[str, Any]:
-        return {"v": self.v, "sid": self.sid, "site": self.site, "outcome": self.outcome, "claims": [c.to_dict() for c in self.claims], "exp": self.exp, "source": self.source}
+        return {"v": self.v, "sid": self.sid, "site": self.site, "outcome": self.outcome, "claims": [c.to_dict() for c in self.claims], "exp": self.exp, "source": self.source, "visitor": self.visitor}
 
 
 @dataclass(frozen=True)
@@ -281,21 +289,25 @@ class Decision:
 
 
 def merge_verdicts(browser: Optional[Verdict], pushed: Optional[Verdict]) -> Optional[Verdict]:
-    """A browser verdict with claims the collector pushed to your server added (deduplicated by rule, label and stage)."""
+    """
+    A browser verdict with claims the collector pushed to your server added (deduplicated by rule,
+    label and stage). The visitor is the browser verdict's, else the pushed one's.
+    """
     if pushed is None:
         return browser
     if browser is None:
-        return Verdict(pushed.sid, pushed.site, pushed.outcome, pushed.claims, pushed.exp, pushed.v, "server")
+        return Verdict(pushed.sid, pushed.site, pushed.outcome, pushed.claims, pushed.exp, pushed.v, "server", pushed.visitor)
     seen = {(c.rule, c.label, c.stage) for c in browser.claims}
     claims = browser.claims + tuple(c for c in pushed.claims if (c.rule, c.label, c.stage) not in seen)
     outcome = "review" if claims and browser.outcome == "insufficient_evidence" else browser.outcome
-    return Verdict(browser.sid, browser.site, outcome, claims, browser.exp, browser.v, "both")
+    visitor = browser.visitor if browser.visitor is not None else pushed.visitor
+    return Verdict(browser.sid, browser.site, outcome, claims, browser.exp, browser.v, "both", visitor)
 
 
-def pushed_verdict(sid: str, site: str, claims: Sequence[Any], now: Optional[float] = None) -> Verdict:
+def pushed_verdict(sid: str, site: str, claims: Sequence[Any], now: Optional[float] = None, vid: Optional[str] = None) -> Verdict:
     """Claims the collector sent back to the site's server (no token: they arrived over its authenticated channel)."""
     t = now_ms() if now is None else now
-    return Verdict(sid, site, "review" if claims else "insufficient_evidence", tuple(_claim(c) for c in claims), int(t + 60_000), 1, "server")
+    return Verdict(sid, site, "review" if claims else "insufficient_evidence", tuple(_claim(c) for c in claims), int(t + 60_000), 1, "server", vid or None)
 
 
 def verdict_age_ms(v: Verdict, now: Optional[float] = None) -> float:
@@ -953,6 +965,7 @@ class Engine:
         self.on_error = o.on_error
         self.enabled = False
         self.site = None
+        self._client: Optional["Client"] = None  # the visitors API, made on first use
         raw = o.key if o.key is not None else env.get("REGUARD_KEY")
         key = js_trim(raw) if raw is not None else ""
         parsed = parse_site_key(key)
@@ -1042,7 +1055,7 @@ class Engine:
             self._refresh: Dict[str, Dict[str, float]] = {}
             self._grace: Dict[str, Dict[str, float]] = {}
             self._cooling: Dict[str, float] = {}
-            self._pushed: Dict[str, Tuple[List[Dict[str, str]], float]] = {}
+            self._pushed: Dict[str, Tuple[List[Dict[str, str]], float, Optional[str]]] = {}  # claims, until, visitor id
             self._crowd: Dict[str, List[Any]] = {}
             self._crowd_warned = False
             self._reads = 0
@@ -1446,6 +1459,10 @@ class Engine:
     # -- claims pushed back by the collector ------------------------------------------------------
 
     def _absorb(self, body: Any) -> None:
+        """
+        Claims the collector sends back with its reply to a batch: sessions by id, visitors by keyed
+        hash, each with the visitor's id when it gives a valid one.
+        """
         f = body.get("flagged") if isinstance(body, Mapping) else None
         if not isinstance(f, Mapping):
             return
@@ -1453,10 +1470,10 @@ class Engine:
         with self._lock:
             for x in f.get("sessions") or []:
                 if isinstance(x, Mapping) and isinstance(x.get("sid"), str) and _is_claims(x.get("claims")):
-                    self._pushed[f"s:{x['sid']}"] = (x["claims"], now + PUSHED_TTL_MS)
+                    self._pushed[f"s:{x['sid']}"] = (x["claims"], now + PUSHED_TTL_MS, _vid_of(x.get("vid")))
             for x in f.get("visitors") or []:
                 if isinstance(x, Mapping) and isinstance(x.get("visitor"), str) and _is_claims(x.get("claims")):
-                    self._pushed[f"v:{x['visitor']}"] = (x["claims"], now + PUSHED_TTL_MS)
+                    self._pushed[f"v:{x['visitor']}"] = (x["claims"], now + PUSHED_TTL_MS, _vid_of(x.get("vid")))
             if len(self._pushed) > MAP_CAP:
                 for k in [k for k, e in self._pushed.items() if e[1] < now]:
                     del self._pushed[k]
@@ -1475,12 +1492,15 @@ class Engine:
         address = a.address if self.collect.addresses != "off" and not verified and not a.internal else ""
         now = now_ms()
         claims: List[Dict[str, str]] = []
+        vid: Optional[str] = None  # the session's visitor id, else the address's
         with self._lock:
             for k in (f"s:{sid}" if sid else "", f"v:{self.visitor_hash(address)}" if address else ""):
                 e = self._pushed.get(k) if k else None
                 if e is not None and e[1] > now:
                     claims.extend(e[0])
-        return pushed_verdict(sid or "", self.site or "", claims, now) if claims else None
+                    if vid is None:
+                        vid = e[2]
+        return pushed_verdict(sid or "", self.site or "", claims, now, vid) if claims else None
 
     # -- serving /_s/* ----------------------------------------------------------------------------
 
@@ -1803,11 +1823,30 @@ class Engine:
         """The script tag for this site, for pages that don't get it added (inject=False, a template's CSP nonce)."""
         return render_script_tag(self.tag_settings, nonce) if self.enabled else ""
 
+    def client(self) -> "Client":
+        """
+        The visitors API with this middleware's key, collector, timeout and transport (one client,
+        made on first use). Raises ApiError (status 0) when Reguard is off: no key.
+        """
+        from ._api import ApiError, Client  # _api builds on this module
+
+        if not self.enabled:
+            raise ApiError(0, "Reguard is off here: no valid REGUARD_KEY.")
+        c = self._client
+        if c is None:
+            c = self._client = Client(key=self.key, collector=self.collector, timeout=self.timeout, transport=self.transport)
+        return c
+
 
 def _is_claims(c: Any) -> bool:
     return isinstance(c, list) and all(
         isinstance(x, Mapping) and isinstance(x.get("rule"), str) and isinstance(x.get("label"), str) and isinstance(x.get("stage"), str) for x in c
     )
+
+
+def _vid_of(v: Any) -> Optional[str]:
+    """A pushed flag's visitor id, kept only when it is one."""
+    return v if is_visitor_id(v) else None
 
 
 def _js_number(v: Optional[str]) -> float:

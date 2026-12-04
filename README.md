@@ -93,6 +93,45 @@ Page loads get a short HTML page and API calls get JSON with a stable `code` (`r
 `block={"respond": fn}`: `fn(request, decision)` returns `(status, headers, body)` or your
 framework's response.
 
+## Visitors and webhooks
+
+A verdict names its visitor: `v.visitor` is an id like `vis_…`, signed by Reguard and stable across
+the visitor's page loads (None from collectors before 0.9). Look it up with your site key:
+
+```python
+client = reguard.Client()  # REGUARD_KEY, like the middleware
+info = client.visitor(v.visitor)  # {"id": ..., "caught": True, "labels": [...], "returns": [...], ...}
+```
+
+`caught` is False for clean visitors and unknown ids alike. To follow what Reguard catches, poll the
+event feed, oldest first:
+
+```python
+last = None  # keep it between runs
+page = client.events(after=last)  # also limit=, types=["visitor.caught", "visitor.returned"]
+for event in page["events"]:
+    handle(event)
+last = page["next"]  # page["hasMore"]: more are waiting, ask again
+```
+
+Or add a webhook in the dashboard and verify each delivery with the raw body and the endpoint's
+signing secret (`REGUARD_WEBHOOK_SECRET`). Flask:
+
+```python
+@app.post("/hooks/reguard")
+def reguard_hook():
+    try:
+        event = reguard.verify_webhook(request.get_data(), request.headers.get("Reguard-Signature"))
+    except reguard.WebhookError:  # .code: "bad_signature", "expired", ...
+        return "", 400
+    handle(event)  # event["type"]: "visitor.caught", "visitor.escalated", "visitor.returned" or "ping"
+    return "", 204
+```
+
+API calls raise `reguard.ApiError` (`.status`, 0 when Reguard can't be reached) and block: in async
+code, run them in a thread. The middleware has them too, `mw.visitor(id)` and `mw.events()` (Django:
+`reguard.django.client()`). In tests, `reguard.testing.sign_webhook(secret, body)` makes the header.
+
 ## Options
 
 All optional, as keyword arguments (or keys of Django's `settings.REGUARD`). Durations are in seconds.

@@ -14,12 +14,14 @@ when there is none) and, in a dry run, ``request.reguard_decision`` what Reguard
 Hooks (``block.allow_if``, ``block.respond``, ``block.on_block``, ``ignore_if``, ``client_ip``)
 receive the Django request, so ``allow_if`` can check ``request.user``; under ASGI they run in
 Django's sync thread. ``block.respond`` may return an HttpResponse. A mistake in ``settings.REGUARD``
-raises ``reguard.ConfigError`` when Django loads its middleware.
+raises ``reguard.ConfigError`` when Django loads its middleware. ``reguard.django.client()`` is the
+visitors API (``reguard.Client``) for the same settings.
 """
 from __future__ import annotations
 
 import asyncio
 import inspect
+import os
 from http.cookies import Morsel
 from typing import Any, AsyncIterator, Iterable, Iterator, List, Mapping, Optional, Tuple, Union
 
@@ -42,13 +44,14 @@ except ImportError:  # asgiref < 3.6 (Django < 4.2)
         return func
 
 
+from ._api import Client
 from ._asgi import request_from_scope
 from ._config import ConfigError
 from ._engine import _RAISED, PROXY_BODY_LIMIT, Answer, Engine, Outcome, Request, RequestContext, Status, is_reguard_path
 from ._health import describe
 from ._wsgi import request_from_environ
 
-__all__ = ["ReguardMiddleware", "status", "script_tag"]
+__all__ = ["ReguardMiddleware", "status", "script_tag", "client"]
 
 _current: "Optional[ReguardMiddleware]" = None
 
@@ -302,6 +305,32 @@ class ReguardMiddleware:
 def status() -> Optional[Status]:
     """``status()`` of the ReguardMiddleware Django loaded (None before it has loaded its middleware)."""
     return _current.status() if _current is not None else None
+
+
+_client: Optional[Tuple[Tuple[Any, ...], Client]] = None
+
+
+def client() -> Client:
+    """
+    The visitors API for ``settings.REGUARD``: its key, collector, timeout and transport (the key
+    defaults to REGUARD_KEY, as for the middleware), e.g.
+    ``reguard.django.client().visitor(request.reguard.visitor)``. Works where the middleware never
+    loads too (management commands, task workers). One client per configuration.
+    """
+    global _client
+    options = getattr(settings, "REGUARD", None)
+    if options is None:
+        options = {}
+    if not isinstance(options, Mapping):
+        raise ConfigError("REGUARD", "invalid_type", f"must be a dict of reguard options (got {options!r})")
+    args = (options.get("key"), options.get("collector"), options.get("timeout"), options.get("transport"))
+    config = args + (os.environ.get("REGUARD_KEY"), os.environ.get("REGUARD_COLLECTOR"))
+    cached = _client
+    if cached is not None and cached[0] == config:
+        return cached[1]
+    made = Client(key=args[0], collector=args[1], timeout=10 if args[2] is None else args[2], transport=args[3])
+    _client = (config, made)
+    return made
 
 
 def script_tag(nonce: Optional[str] = None) -> str:

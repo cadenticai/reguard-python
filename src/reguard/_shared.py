@@ -21,7 +21,7 @@ import re
 import time
 from collections import OrderedDict
 from decimal import Decimal
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Literal, Mapping, Optional, Sequence, Tuple, Union
 from urllib.parse import unquote_plus
 
 __all__ = [
@@ -69,6 +69,14 @@ __all__ = [
     "matches_either",
     "matches_both",
     "is_source_map_path",
+    "is_visitor_id",
+    "WEBHOOK_SIGNATURE_HEADER",
+    "WEBHOOK_TOLERANCE_SECONDS",
+    "WebhookError",
+    "WebhookErrorCode",
+    "sign_webhook_payload",
+    "parse_webhook_signature",
+    "verify_webhook_signature",
 ]
 
 # JavaScript's \s: Unicode White_Space plus U+FEFF. Used inside character classes.
@@ -254,6 +262,14 @@ def verify_verdict(
 
 def _no_constants(name: str) -> Any:
     raise ValueError(f"{name} is not JSON")
+
+
+_VISITOR_ID = re.compile(r"vis_[\w-]{22}", re.ASCII)
+
+
+def is_visitor_id(v: Any) -> bool:
+    """A visitor id as Reguard issues them (collector 0.9+): ``vis_`` followed by 22 characters."""
+    return isinstance(v, str) and _VISITOR_ID.fullmatch(v) is not None
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1404,3 +1420,121 @@ def matches_both(matcher: Callable[[str], bool], p: CanonicalPath) -> bool:
 def is_source_map_path(p: CanonicalPath) -> bool:
     """A source map request (`*.map`), in either form."""
     return bool(_MAP.search(p.raw) or _MAP.search(p.decoded))
+
+
+# ---------------------------------------------------------------------------------------------
+# Webhook signatures (collector 0.9): every delivery carries
+#
+#   Reguard-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
+#
+# with one v1 per signing secret in use (two for a day after the secret is rotated).
+# ---------------------------------------------------------------------------------------------
+
+WEBHOOK_SIGNATURE_HEADER = "reguard-signature"
+WEBHOOK_TOLERANCE_SECONDS = 300
+"""How far a delivery's timestamp may be from now, in seconds (replayed deliveries are refused)."""
+
+WebhookErrorCode = Literal["missing_secret", "missing_signature", "malformed_signature", "expired", "bad_signature", "bad_payload"]
+
+
+class WebhookError(Exception):
+    """
+    A webhook delivery that didn't verify. ``code`` is one of missing_secret, missing_signature,
+    malformed_signature, expired, bad_signature, bad_payload.
+    """
+
+    def __init__(self, code: WebhookErrorCode, message: str) -> None:
+        super().__init__(message)
+        self.code: WebhookErrorCode = code
+        self.message = message
+
+    def __reduce__(self) -> Any:
+        return (type(self), (self.code, self.message))
+
+
+Secret = Union[str, bytes]
+Body = Union[str, bytes, bytearray, memoryview]
+
+
+def _secret_bytes(secret: Secret) -> bytes:
+    if isinstance(secret, str):
+        return utf8(secret)
+    if isinstance(secret, (bytes, bytearray)):
+        return bytes(secret)
+    raise TypeError(f"a webhook signing secret is a string (got {type(secret).__name__})")
+
+
+def _body_bytes(payload: Body) -> bytes:
+    if isinstance(payload, str):
+        return utf8(payload)
+    if isinstance(payload, (bytes, bytearray, memoryview)):
+        return bytes(payload)
+    raise TypeError(f"pass the raw request body as bytes or str (got {type(payload).__name__})")
+
+
+def _webhook_mac(secret: Secret, t: int, body: bytes) -> str:
+    return hmac.new(_secret_bytes(secret), f"{t}.".encode("ascii") + body, hashlib.sha256).hexdigest()
+
+
+def sign_webhook_payload(secrets: Union[Secret, Sequence[Secret]], payload: Body, timestamp: float) -> str:
+    """The header value for ``payload`` (the exact bytes sent), signed with each secret given."""
+    t = math.floor(timestamp)
+    body = _body_bytes(payload)
+    keys: Sequence[Secret] = [secrets] if isinstance(secrets, (str, bytes, bytearray)) else secrets
+    return ",".join([f"t={t}"] + [f"v1={_webhook_mac(s, t, body)}" for s in keys])
+
+
+_WEBHOOK_T = re.compile(r"[0-9]{1,12}")
+_WEBHOOK_V1 = re.compile(r"[0-9a-f]{64}")
+
+
+def parse_webhook_signature(header: str) -> Optional[Tuple[int, List[str]]]:
+    """``t`` and every v1 signature of a header (the last valid ``t`` wins); None when it isn't one."""
+    t: Optional[int] = None
+    v1: List[str] = []
+    for part in header.split(","):
+        i = part.find("=")
+        if i < 1:
+            continue
+        k = js_trim(part[:i])
+        v = js_trim(part[i + 1 :])
+        if k == "t" and _WEBHOOK_T.fullmatch(v):
+            t = int(v)
+        elif k == "v1" and _WEBHOOK_V1.fullmatch(v):
+            v1.append(v)
+    return None if t is None or not v1 else (t, v1)
+
+
+def verify_webhook_signature(
+    payload: Body,
+    header: Optional[str],
+    secret: Optional[Secret],
+    tolerance: Optional[float] = None,
+    now: Optional[float] = None,
+) -> None:
+    """
+    Raises WebhookError unless ``header`` signs ``payload`` with ``secret`` within ``tolerance`` seconds
+    (default 300; 0 or less skips the check) of ``now`` (epoch seconds, default the current time).
+    Checks, in order: the secret, the header, its form, its time, the signatures. Pass the raw body
+    exactly as received: parsed and re-serialized JSON no longer matches.
+    """
+    if not secret:
+        raise WebhookError("missing_secret", "No webhook signing secret: pass it, or set REGUARD_WEBHOOK_SECRET.")
+    if not header:
+        raise WebhookError("missing_signature", "No Reguard-Signature header on this request.")
+    parsed = parse_webhook_signature(header)
+    if parsed is None:
+        raise WebhookError("malformed_signature", "The Reguard-Signature header isn't in the form t=…,v1=….")
+    t, signatures = parsed
+    allowed = WEBHOOK_TOLERANCE_SECONDS if tolerance is None else tolerance
+    at = math.floor(time.time()) if now is None else now
+    if allowed > 0 and abs(at - t) > allowed:
+        raise WebhookError(
+            "expired",
+            f"The delivery is signed {js_number(abs(at - t))} s from now, more than the {js_number(allowed)} s allowed (a replay, or a clock that's off).",
+        )
+    expected = _webhook_mac(secret, t, _body_bytes(payload))
+    for sig in signatures:
+        if hmac.compare_digest(expected, sig):
+            return
+    raise WebhookError("bad_signature", "The signature doesn't match: check the signing secret, and pass the raw request body.")

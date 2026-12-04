@@ -37,7 +37,7 @@ from django.urls import path  # noqa: E402
 import reguard  # noqa: E402
 import reguard.django  # noqa: E402
 from reguard.testing import claim, test_key, verdict_cookie  # noqa: E402
-from helpers import FakeTransport  # noqa: E402
+from helpers import ApiTransport, FakeTransport  # noqa: E402
 
 KEY = test_key("shop")
 PAGE = "<!doctype html><html><head><title>Shop</title></head><body>" + "<p>a page long enough to be compressed</p>" * 8 + "</body></html>"
@@ -60,6 +60,10 @@ async def async_items(request: Any) -> JsonResponse:
 
 def echo(request: Any) -> JsonResponse:
     return JsonResponse({"read": len(request.body)})
+
+
+def visitor(request: Any) -> JsonResponse:
+    return JsonResponse({"visitor": request.reguard.visitor if request.reguard else None})
 
 
 def stream(request: Any) -> StreamingHttpResponse:
@@ -86,6 +90,7 @@ urlpatterns = [
     path("api/items", items),
     path("async/items", async_items),
     path("api/echo", echo),
+    path("api/visitor", visitor),
     path("stream", stream),
     path("static/app.js", script),
     path("static/app.js.map", source_map),
@@ -221,6 +226,43 @@ class TestSync:
             assert TAG not in client().get("/").content.decode()
             st = reguard.django.status()
             assert st is not None and (st["enabled"], st["collector"], st["blocking"]) == (False, "off", "off")
+
+    def test_request_reguard_names_the_visitor(self) -> None:
+        vid = "vis_AbCdEfGhIjKlMnOpQrStUv"
+        with override_settings(REGUARD=options()):
+            assert client(verdict_cookie(KEY, visitor=vid)).get("/api/visitor").json() == {"visitor": vid}
+            assert client(verdict_cookie(KEY)).get("/api/visitor").json() == {"visitor": None}
+
+    def test_client_is_the_visitors_api_for_the_settings(self, monkeypatch: Any) -> None:
+        vid = "vis_AbCdEfGhIjKlMnOpQrStUv"
+        api = ApiTransport()
+        with override_settings(REGUARD=options(transport=api, collector="http://collector.test/_s")):
+            c = reguard.django.client()
+            assert reguard.django.client() is c  # one client per configuration
+            assert c.visitor(vid) == {"id": vid, "caught": False}
+            assert c.events(after="evt_9")["hasMore"] is False
+            assert [(x["url"], x["headers"]["authorization"]) for x in api.calls] == [
+                (f"http://collector.test/v1/visitors/{vid}", f"Bearer {KEY}"),
+                ("http://collector.test/v1/events?after=evt_9", f"Bearer {KEY}"),
+            ]
+        with override_settings(REGUARD=options(transport=api, timeout=3)):
+            assert reguard.django.client() is not c and reguard.django.client()._timeout == 3.0
+        monkeypatch.setenv("REGUARD_KEY", KEY)
+        with override_settings(REGUARD={"transport": api}):  # the key from the environment, as the middleware
+            reguard.django.client().events()
+            assert api.calls[-1]["url"] == "https://api.reguard.site/v1/events"
+        monkeypatch.delenv("REGUARD_KEY")
+        with override_settings(REGUARD={"logger": False}):
+            with pytest.raises(reguard.ApiError) as info:
+                reguard.django.client().events()
+            assert (info.value.status, str(info.value)) == (0, "No site key: pass key= or set REGUARD_KEY.")
+        with override_settings(REGUARD="block"):
+            with pytest.raises(reguard.ConfigError):
+                reguard.django.client()
+        with override_settings(REGUARD=options(key="nope nope")):
+            with pytest.raises(reguard.ConfigError) as bad:
+                reguard.django.client()
+            assert bad.value.option == "key"
 
     def test_status_and_script_tag(self) -> None:
         with override_settings(REGUARD=options(inject=False, cookie_domain="example.com")):

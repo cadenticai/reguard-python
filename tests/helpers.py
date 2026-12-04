@@ -169,6 +169,28 @@ class FakeTransport:
         return [json.loads(c["body"].decode("utf-8")) for c in self.calls if c["url"].endswith("/_s/v1/server")]
 
 
+class ApiTransport:
+    """
+    Answers like Reguard's visitors API, recording each call: ``answer(url) -> (status, body)``, the body
+    as JSON (or raw bytes). By default a clean visitor for /v1/visitors/<id> and an empty events page.
+    """
+
+    def __init__(self, answer: Any = None) -> None:
+        self.calls: List[Dict[str, Any]] = []
+        self.answer = answer if answer is not None else self.default
+
+    @staticmethod
+    def default(url: str) -> Tuple[int, Any]:
+        if "/v1/visitors/" in url:
+            return 200, {"visitor": {"id": url.rsplit("/", 1)[-1], "caught": False}}
+        return 200, {"events": [], "next": None, "hasMore": False}
+
+    def __call__(self, method: str, url: str, headers: Dict[str, str], body: Optional[bytes]) -> Tuple[int, List[Tuple[str, str]], bytes]:
+        self.calls.append({"method": method, "url": url, "headers": dict(headers), "body": body})
+        status, reply = self.answer(url)
+        return status, [("content-type", "application/json")], reply if isinstance(reply, bytes) else json.dumps(reply).encode()
+
+
 class Seen:
     def __init__(self, method: str, url: str, headers: Dict[str, str], body: bytes) -> None:
         self.method = method

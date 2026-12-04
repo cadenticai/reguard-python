@@ -10,7 +10,7 @@ receive the WSGI environ.
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, Union
 from urllib.parse import quote
 
 from ._access import DECISION_KEY, VERDICT_KEY
@@ -19,6 +19,7 @@ from ._engine import PROXY_BODY_LIMIT, Engine, Request, RequestContext, Status, 
 if TYPE_CHECKING:
     from typing_extensions import Unpack
 
+    from ._api import EventsPage, EventType, VisitorStatus
     from ._config import Options
 
 ENVIRON_KEY = VERDICT_KEY
@@ -195,6 +196,17 @@ class WSGIMiddleware:
     def close(self, timeout: float = 5.0) -> None:
         """Stop the summary thread and send what's queued (e.g. on shutdown), within ``timeout`` seconds."""
         self._engine.close(timeout)
+
+    def visitor(self, id: str) -> "VisitorStatus":
+        """
+        A visitor by the id in its verdict (``reguard.verdict(request).visitor``), with this
+        middleware's key: see ``reguard.Client.visitor``. Raises ApiError (also when there is no key).
+        """
+        return self._engine.client().visitor(id)
+
+    def events(self, after: Optional[str] = None, limit: Optional[int] = None, types: "Union[Sequence[EventType], EventType, None]" = None) -> "EventsPage":
+        """The event feed, for polling instead of webhooks: see ``reguard.Client.events``. Raises ApiError."""
+        return self._engine.client().events(after=after, limit=limit, types=types)
 
     def __call__(self, environ: Dict[str, Any], start_response: Callable[..., Any]) -> Iterable[bytes]:
         environ[VERDICT_KEY] = None
