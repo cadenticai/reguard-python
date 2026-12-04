@@ -239,6 +239,17 @@ def test_normalize_ip(case: Dict[str, Any]) -> None:
     assert s.normalize_ip(case["token"]) == case["out"]
 
 
+@covers("addressRanges")
+def test_address_ranges():
+    from reguard import _shared
+
+    r = V["addressRanges"]
+    assert list(_shared.CLOUDFLARE_RANGES) == r["cloudflare"]
+    assert list(_shared.CLOUDFRONT_RANGES) == r["cloudfront"]
+    assert list(_shared.NON_PUBLIC_RANGES) == r["nonPublic"]
+    assert list(_shared.PORT_SUFFIXED_HEADERS) == r["portSuffixedHeaders"]
+
+
 @covers("clientAddress")
 @pytest.mark.parametrize("case", V["clientAddress"], ids=_ids(V["clientAddress"], "why"))
 def test_client_address(case: Dict[str, Any]) -> None:
