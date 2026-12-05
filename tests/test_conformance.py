@@ -16,7 +16,7 @@ import reguard
 import reguard.testing
 from reguard import _shared as s
 from reguard._config import ConfigError, check_options
-from reguard._engine import TagSettings, Verdict, csp_nonce, default_answer, render_script_tag
+from reguard._engine import TagSettings, Verdict, browser_headers, csp_nonce, default_answer, render_script_tag
 from reguard._shared import CollectSettings as Settings
 from helpers import FakeTransport, call_asgi, call_wsgi
 
@@ -266,8 +266,35 @@ def test_canonical_path(case: Dict[str, Any]) -> None:
 @covers("pathRules")
 @pytest.mark.parametrize("case", V["pathRules"], ids=[f"{c['patterns']} {c['target']}" for c in V["pathRules"]])
 def test_path_rules(case: Dict[str, Any]) -> None:
-    matcher, p = s.skip_matcher(case["patterns"]), s.canonical_path(case["target"])
-    assert (s.matches_either(matcher, p), s.matches_both(matcher, p)) == (case["either"], case["both"])
+    """either: a protection (require, skip, ignore: protection_matcher, ignoring case); both: an exemption (allow: exact)."""
+    p = s.canonical_path(case["target"])
+    either = s.matches_either(s.protection_matcher(case["patterns"]), p)
+    both = s.matches_both(s.skip_matcher(case["patterns"]), p)
+    assert (either, both) == (case["either"], case["both"])
+
+
+@covers("addressKey")
+@pytest.mark.parametrize("case", V["addressKey"], ids=_ids(V["addressKey"], "address"))
+def test_address_key(case: Dict[str, Any]) -> None:
+    assert s.address_key(case["address"]) == case["out"]
+
+
+@covers("presentsAsBrowser")
+@pytest.mark.parametrize("case", V["presentsAsBrowser"], ids=_ids(V["presentsAsBrowser"], "why"))
+def test_presents_as_browser(case: Dict[str, Any]) -> None:
+    h = case["headers"]
+    got = s.presents_as_browser(
+        {
+            "userAgent": h.get("user-agent", ""),
+            "acceptLanguage": h.get("accept-language"),
+            "accept": h.get("accept"),
+            "secFetchMode": h.get("sec-fetch-mode"),
+            "secFetchDest": h.get("sec-fetch-dest"),
+            "secChUa": h.get("sec-ch-ua"),
+        }
+    )
+    assert got is case["out"]
+    assert s.presents_as_browser(browser_headers(h.get)) is case["out"]
 
 
 @covers("configErrors")

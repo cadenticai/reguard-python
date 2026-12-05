@@ -2,12 +2,14 @@
 reguard.django.ReguardMiddleware under Django's own test Client (sync) and AsyncClient (async):
 settings.MIDDLEWARE and settings.REGUARD, request.reguard, blocking, dry runs, block.respond with an
 HttpResponse, allow_if with request.user, /_s/* through Django, GZipMiddleware order, streaming
-responses and summaries. Skipped when Django isn't installed.
+responses and summaries, and the {% reguard_script %} template tag ("reguard" in INSTALLED_APPS).
+Skipped when Django isn't installed.
 """
 from __future__ import annotations
 
 import asyncio
 import gzip
+import re
 from types import SimpleNamespace
 from typing import Any, Dict, Iterator, List, Optional
 
@@ -24,13 +26,15 @@ if not settings.configured:
         ROOT_URLCONF=__name__,
         SECRET_KEY="reguard-tests-not-a-secret",
         MIDDLEWARE=["reguard.django.ReguardMiddleware"],
-        INSTALLED_APPS=[],
+        INSTALLED_APPS=["reguard"],  # for {% load reguard %}
+        TEMPLATES=[{"BACKEND": "django.template.backends.django.DjangoTemplates", "OPTIONS": {"context_processors": ["django.template.context_processors.request"]}}],
         USE_TZ=True,
         REGUARD={},
     )
     django.setup()
 
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse  # noqa: E402
+from django.template import engines  # noqa: E402
 from django.test import AsyncClient, Client, override_settings  # noqa: E402
 from django.urls import path  # noqa: E402
 
@@ -85,6 +89,23 @@ def source_map(request: Any) -> HttpResponse:
     return HttpResponse('{"version":3}', content_type="application/json")
 
 
+def template_page(source: str, request: Any) -> HttpResponse:
+    return HttpResponse(engines["django"].from_string(source).render({}, request))
+
+
+def tagged(request: Any) -> HttpResponse:
+    return template_page("{% load reguard %}<html><head>{% reguard_script %}</head></html>", request)
+
+
+def tagged_django_csp(request: Any) -> HttpResponse:
+    request.csp_nonce = "dj4ng0-csp-n0nce"  # what django-csp's middleware puts on the request
+    return tagged(request)
+
+
+def tagged_given(request: Any) -> HttpResponse:
+    return template_page('{% load reguard %}<html><head>{% reguard_script nonce="g1ven" %}</head></html>', request)
+
+
 urlpatterns = [
     path("", page),
     path("api/items", items),
@@ -94,6 +115,9 @@ urlpatterns = [
     path("stream", stream),
     path("static/app.js", script),
     path("static/app.js.map", source_map),
+    path("tagged", tagged),
+    path("tagged/django-csp", tagged_django_csp),
+    path("tagged/given", tagged_given),
 ]
 
 
@@ -105,6 +129,17 @@ class FakeUser:
 
     def __call__(self, request: Any) -> Any:
         request.user = SimpleNamespace(is_staff=request.headers.get("x-staff") == "yes")
+        return self.get_response(request)
+
+
+class SetsAVerdict:
+    """An outer instance's work (a test's own, keyed middleware): a verdict already on the request."""
+
+    def __init__(self, get_response: Any) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: Any) -> Any:
+        request.reguard = reguard.Verdict(sid="sid_outer_0123456789", site="shop", outcome="insufficient_evidence", claims=(), exp=0)
         return self.get_response(request)
 
 
@@ -227,6 +262,13 @@ class TestSync:
             st = reguard.django.status()
             assert st is not None and (st["enabled"], st["collector"], st["blocking"]) == (False, "off", "off")
 
+    def test_without_a_key_a_verdict_set_outside_stays(self, monkeypatch: Any) -> None:
+        monkeypatch.delenv("REGUARD_KEY", raising=False)
+        stack = [f"{__name__}.SetsAVerdict", "reguard.django.ReguardMiddleware"]
+        with override_settings(MIDDLEWARE=stack, REGUARD={"logger": False}):
+            assert client().get("/api/items").json() == {"sid": "sid_outer_0123456789", "claims": 0, "decision": None, "same": True}
+            assert run(client(asynchronous=True).get("/async/items")).json() == {"sid": "sid_outer_0123456789", "flagged": False}
+
     def test_request_reguard_names_the_visitor(self) -> None:
         vid = "vis_AbCdEfGhIjKlMnOpQrStUv"
         with override_settings(REGUARD=options()):
@@ -306,3 +348,34 @@ class TestAsync:
             res = run(client(asynchronous=True).get("/_s/sdk.js"))
             assert res.status_code == 200 and res.content == b"collector says hi"
             assert transport.calls[-1]["url"] == "http://collector.test/_s/sdk.js"
+
+
+class TestTemplateTag:
+    """{% load reguard %}{% reguard_script %}, with "reguard" in INSTALLED_APPS."""
+
+    def test_reguard_script(self) -> None:
+        with override_settings(REGUARD=options(inject=False)):
+            assert client().get("/tagged").content.decode() == f"<html><head>{TAG}</head></html>"
+        with override_settings(REGUARD=options()):  # injecting too: the page already has the tag, so it gets no second
+            assert client().get("/tagged").content.decode().count("/_s/sdk.js") == 1
+
+    def test_the_requests_csp_nonce_or_one_given(self) -> None:
+        with override_settings(REGUARD=options(inject=False)):
+            with_nonce = TAG.replace('shop"', 'shop" nonce="dj4ng0-csp-n0nce"')
+            assert client().get("/tagged/django-csp").content.decode() == f"<html><head>{with_nonce}</head></html>"
+            assert TAG.replace('shop"', 'shop" nonce="g1ven"') in client().get("/tagged/given").content.decode()
+
+    @pytest.mark.skipif(django.VERSION < (6, 0), reason="Django's own CSP support arrived in 6.0")
+    def test_djangos_own_csp_nonce_reaches_the_header_too(self) -> None:
+        from django.utils.csp import CSP
+
+        stack = ["django.middleware.csp.ContentSecurityPolicyMiddleware", "reguard.django.ReguardMiddleware"]
+        with override_settings(MIDDLEWARE=stack, SECURE_CSP={"script-src": [CSP.SELF, CSP.NONCE]}, REGUARD=options(inject=False)):
+            res = client().get("/tagged")
+            nonce = re.search(r"'nonce-([^']+)'", res["Content-Security-Policy"])
+            assert nonce is not None and TAG.replace('shop"', f'shop" nonce="{nonce.group(1)}"') in res.content.decode()
+
+    def test_nothing_without_a_key(self, monkeypatch: Any) -> None:
+        monkeypatch.delenv("REGUARD_KEY", raising=False)
+        with override_settings(REGUARD={"logger": False}):
+            assert client().get("/tagged").content.decode() == "<html><head></head></html>"

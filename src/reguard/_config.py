@@ -164,7 +164,7 @@ class Options(TypedDict, total=False):
     timeout: float
     """Seconds for each call to Reguard: summaries and /_s/* (0.1-120, default 10)."""
     transport: Transport
-    """A custom HTTP sender (advanced)."""
+    """A custom HTTP sender (advanced). It may decode what it receives, so /_s/* answers through it go out uncompressed."""
     on_error: Callable[[BaseException], None]
     """Called with errors Reguard swallowed (it never raises into your app)."""
     flush_interval: float
@@ -221,21 +221,34 @@ _CAMEL = re.compile(r"(?<=[a-z0-9])([A-Z])")
 _UNIT = re.compile(r"_(?:ms|seconds|secs)\Z")
 
 
-def _hint(key: str, allowed: Sequence[str]) -> Optional[str]:
-    """The option a wrong key most likely meant: Node's camelCase (requireMaxAgeMs), a unit suffix, or a typo."""
+def _hint(key: str, allowed: Sequence[str], fuzzy: bool) -> Optional[str]:
+    """
+    The option a wrong key most likely meant: another spelling of it (Node's camelCase
+    requireMaxAgeMs, a unit suffix, other case or underscores) or a Node name; with ``fuzzy``, a typo.
+    """
+    if fuzzy:
+        close = difflib.get_close_matches(key, list(allowed), n=1, cutoff=0.8)
+        return close[0] if close else None
     snake = _CAMEL.sub(r"_\1", key).lower()
     bare = _UNIT.sub("", snake)
+    flat = key.replace("_", "").lower()
     for a in allowed:
-        if a == bare or a == snake or a.lower() == key.lower():
+        if a == bare or a == snake or a.replace("_", "") == flat:
             return a
-    if _NODE_NAMES.get(key) in allowed:
-        return _NODE_NAMES[key]
-    close = difflib.get_close_matches(key, list(allowed), n=1, cutoff=0.8)
-    return close[0] if close else None
+    return _NODE_NAMES[key] if _NODE_NAMES.get(key) in allowed else None
 
 
-def _check_keys(obj: Mapping[Any, Any], allowed: Sequence[str], prefix: str, moved: Optional[Mapping[str, str]] = None) -> None:
-    """Refuses keys that aren't options, with a hint for removed ones and for Node-style spellings."""
+def _check_keys(
+    obj: Mapping[Any, Any],
+    allowed: Sequence[str],
+    prefix: str,
+    moved: Optional[Mapping[str, str]] = None,
+    nested: Optional[Tuple[str, Sequence[str]]] = None,
+) -> None:
+    """
+    Refuses keys that aren't options, with a hint for removed ones, for Node-style spellings, and for
+    an option that belongs one level down (``nested``: ``dry_run`` at the top is ``block.dry_run``).
+    """
     for k, v in obj.items():
         if v is None or k in allowed:
             continue
@@ -243,8 +256,14 @@ def _check_keys(obj: Mapping[Any, Any], allowed: Sequence[str], prefix: str, mov
         path = f"{prefix}.{name}" if prefix else name
         if moved and name in moved:
             _fail(path, "removed_option", f"was removed: {moved[name]}")
-        hint = _hint(name, allowed)
-        _fail(path, "unknown_option", "isn't an option" + (f" (did you mean {prefix + '.' if prefix else ''}{hint}?)" if hint else ""))
+        hint: Optional[str] = None
+        for fuzzy in (False, True):  # another spelling here, then one level down; only then a typo
+            here = _hint(name, allowed, fuzzy)
+            below = _hint(name, nested[1], fuzzy) if here is None and nested is not None else None
+            hint = f"{prefix + '.' if prefix else ''}{here}" if here else f"{nested[0]}.{below}" if below and nested else None
+            if hint:
+                break
+        _fail(path, "unknown_option", "isn't an option" + (f" (did you mean {hint}?)" if hint else ""))
 
 
 def _check_bool(v: Any, option: str) -> Optional[bool]:
@@ -542,7 +561,7 @@ def check_options(options: Any) -> CheckedOptions:
     if not isinstance(options, Mapping):
         _fail("options", "invalid_type", f"must be a dict (got {_show(options)})")
     o: Mapping[str, Any] = options
-    _check_keys(o, OPTION_KEYS, "", MOVED_OPTIONS)
+    _check_keys(o, OPTION_KEYS, "", MOVED_OPTIONS, ("block", BLOCK_KEYS))
     if callable(o.get("ignore")):
         _fail("ignore", "invalid_type", "is now a list of paths; use ignore_if for a function")
     c = CheckedOptions()

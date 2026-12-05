@@ -103,7 +103,7 @@ QUIET = {"requests": False}  # no summaries
 def test_site_and_exports() -> None:
     assert reguard.wsgi(lambda e, s: [], key=KEY, collect=QUIET).site == "shop"
     assert reguard.asgi(lambda *a: None, key=KEY, collect=QUIET).site == "shop"
-    assert reguard.__version__ == "0.10.0"
+    assert reguard.__version__ == "0.10.1"
 
 
 class TestServingReguard:
@@ -585,7 +585,15 @@ class TestWithoutAKey:
 
 class TestPace:
     tool = {"x-forwarded-for": "198.51.100.77"}
-    browser = {**tool, "sec-fetch-dest": "document", "sec-fetch-mode": "navigate", "accept": "text/html"}
+    # A person's browser: its user agent, Accept-Language and fetch metadata (one added header isn't enough).
+    browser = {
+        **tool,
+        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "accept-language": "en-US,en;q=0.9",
+        "sec-fetch-dest": "document",
+        "sec-fetch-mode": "navigate",
+        "accept": "text/html",
+    }
 
     def test_documents(self, collector: StandInCollector, opened: List[Any]) -> None:
         mw = make(routes, collector, opened, block={"pace": {"documents": {"burst": 3, "per_second": 0.001}}})

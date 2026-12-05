@@ -136,6 +136,11 @@ class _Answer:
 
 
 def _read_body(environ: Dict[str, Any]) -> bytes:
+    """
+    A report's body, read whole (reports are small) inside the caller's error handling: a visitor who
+    leaves mid-upload (the server raises, or the stream ends short of Content-Length) fails this
+    request alone, never reaching Reguard as half a report.
+    """
     stream = environ.get("wsgi.input")
     if stream is None:
         return b""
@@ -149,7 +154,7 @@ def _read_body(environ: Dict[str, Any]) -> bytes:
         while left > 0:
             c = stream.read(min(left, 65536))
             if not c:
-                break
+                raise ValueError(f"request body ended {left} bytes short of its Content-Length (the client went away)")
             chunks.append(c)
             left -= len(c)
         return b"".join(chunks)
@@ -209,11 +214,15 @@ class WSGIMiddleware:
         return self._engine.client().events(after=after, limit=limit, types=types)
 
     def __call__(self, environ: Dict[str, Any], start_response: Callable[..., Any]) -> Iterable[bytes]:
-        environ[VERDICT_KEY] = None
-        environ[DECISION_KEY] = None
         eng = self._engine
         if not eng.enabled:
+            # Without a key nothing is read or decided, and a verdict an outer instance set (a test's own,
+            # keyed middleware around the app's) stays as it is.
+            environ.setdefault(VERDICT_KEY, None)
+            environ.setdefault(DECISION_KEY, None)
             return self.app(environ, start_response)
+        environ[VERDICT_KEY] = None
+        environ[DECISION_KEY] = None
         try:
             req = request_from_environ(environ)
         except Exception as e:

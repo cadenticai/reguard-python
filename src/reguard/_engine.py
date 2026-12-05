@@ -45,6 +45,7 @@ from ._shared import (
     CollectSettings,
     ResolvedAddress,
     _unb64url,
+    address_key,
     b64url,
     canonical_path,
     collect_attributes,
@@ -65,7 +66,9 @@ from ._shared import (
     now_ms,
     parse_site_key,
     path_traits,
+    presents_as_browser,
     private_url,
+    protection_matcher,
     request_kind,
     resolve_client_address,
     skip_matcher,
@@ -98,6 +101,8 @@ HealthState = Literal["ok", "failing", "rejected", "paused"]
 Answer = Tuple[int, List[Tuple[str, str]], bytes]
 
 # Never passed to Reguard: connection-level headers, and the visitor's credentials for your site.
+# Accept-Encoding goes only through the built-in transport, which hands the answer over as it came
+# (see Engine.proxy).
 NOT_FORWARDED = frozenset(
     [
         "connection",
@@ -116,10 +121,11 @@ NOT_FORWARDED = frozenset(
         "authorization",
     ]
 )
-# Dropped from Reguard's answers on /_s/* (Set-Cookie is passed on separately, every one of them).
-# WSGI servers also refuse hop-by-hop headers from the app.
+# Dropped from Reguard's answers on /_s/*: Set-Cookie is passed on separately (every one of them), the
+# length is counted again, and Date and Server are your server's to send (Werkzeug, uvicorn, gunicorn
+# add their own: passed on, they went out twice). WSGI servers also refuse hop-by-hop headers from the app.
 STRIP_FROM_RESPONSE = frozenset(
-    ["content-encoding", "content-length", "transfer-encoding", "connection", "keep-alive", "set-cookie", "proxy-authenticate", "proxy-authorization", "te", "trailer", "trailers", "upgrade"]
+    ["content-length", "transfer-encoding", "connection", "keep-alive", "set-cookie", "proxy-authenticate", "proxy-authorization", "te", "trailer", "trailers", "upgrade", "date", "server"]
 )
 # Headers that carry the visitor's address or where it is: never passed to Reguard.
 ADDRESS_HEADER = re.compile(
@@ -173,6 +179,18 @@ def wants_page(get: Callable[[str], Optional[str]]) -> bool:
 def is_preflight(method: str, get: Callable[[str], Optional[str]]) -> bool:
     """A CORS preflight: never carries cookies, so ``require`` can't judge it (and never needs to)."""
     return method == "OPTIONS" and bool(get("access-control-request-method"))
+
+
+def browser_headers(get: Callable[[str], Optional[str]]) -> Dict[str, Any]:
+    """The headers that say whether a request presents as a person's browser (see presents_as_browser)."""
+    return {
+        "userAgent": get("user-agent") or "",
+        "acceptLanguage": get("accept-language"),
+        "accept": get("accept"),
+        "secFetchMode": get("sec-fetch-mode"),
+        "secFetchDest": get("sec-fetch-dest"),
+        "secChUa": get("sec-ch-ua"),
+    }
 
 
 def key_fingerprint(secret: str) -> str:
@@ -958,6 +976,7 @@ class Engine:
     site: Optional[str]
 
     def __init__(self, **options: Any) -> None:
+        self._started = time.time()  # what status() reports as "since" when Reguard is off
         o = check_options(options)
         env = os.environ
         debugging = o.debug if o.debug is not None else bool(_TRUTHY.fullmatch((env.get("REGUARD_DEBUG") or "").strip()))
@@ -1007,9 +1026,10 @@ class Engine:
         self.ignore_if = o.ignore_if
         cfg = self.block = o.block
         self.all_dry = cfg is None or all(r in cfg.dry_run for r in BLOCK_REASONS)
-        self.skipped = skip_matcher(o.collect.skip)
-        self.ignored = skip_matcher(o.ignore) if o.ignore else None
-        self.required = skip_matcher(cfg.require) if cfg is not None and cfg.require else None
+        # Protections ignore case (some servers serve /API/x as /api/x); exemptions (allow) match exactly.
+        self.skipped = protection_matcher(o.collect.skip)
+        self.ignored = protection_matcher(o.ignore) if o.ignore else None
+        self.required = protection_matcher(cfg.require) if cfg is not None and cfg.require else None
         self.allow_list = skip_matcher(cfg.allow) if cfg is not None and cfg.allow else None
         self.deny_maps = (o.source_maps or ("allow" if self.all_dry else "deny")) == "deny"
         self.inject = o.inject
@@ -1064,6 +1084,7 @@ class Engine:
             self._dry_counts: Dict[str, int] = {}
             self._dry_since = now_ms()
             self._proxy_failing = False
+            self._last_urgent = 0.0  # when a summary last woke the sender (tools: at most twice a second)
 
     def _reset_after_fork(self) -> None:
         # The parent flushes what it queued; the child starts with its own locks, queue and thread.
@@ -1084,8 +1105,12 @@ class Engine:
         return b64url(hmac.new(self._key_bytes, utf8(s), hashlib.sha256).digest())[:n]
 
     def visitor_hash(self, address: str) -> str:
-        """Keyed hash of the visitor's address (never the address itself): groups cookieless visits."""
-        return self._mac(f"visitor:{address}", 22)
+        """
+        Keyed hash of the visitor's address (never the address itself): groups cookieless visits, and
+        keys pace, grace and pushed claims. An IPv6 address counts by its /64, which its owner can
+        rotate through freely.
+        """
+        return self._mac(f"visitor:{address_key(address) or address}", 22)
 
     def visitor_header(self, address: str) -> str:
         """`x-reguard-visitor`: the visitor's keyed hash ("-" when addresses are off), signed with the site's key."""
@@ -1349,7 +1374,8 @@ class Engine:
             counts, self._dry_counts, self._dry_since = self._dry_counts, {}, now
         if counts:
             parts = ", ".join(f"{r} {n}" for r, n in counts.items())
-            self.log.info(f"dry run: would have answered {sum(counts.values())} requests in the last minute ({parts})")
+            n = sum(counts.values())
+            self.log.info(f"dry run: would have answered {n} request{'' if n == 1 else 's'} in the last minute ({parts})")
 
     def default_answer(self, req: Request, d: Decision) -> Answer:
         """Reguard's default answer for a decision: the status, Retry-After, and an HTML page or JSON with a stable code."""
@@ -1417,8 +1443,9 @@ class Engine:
             return None  # your own servers (server-side rendering, health checks) are never paced
         get = req.header
         now = now_ms()
-        # Browsers send Sec-Fetch-* on everything: never paced by address, so people sharing one are never slowed.
-        browser = get("sec-fetch-dest") is not None
+        # A person's browser (fetch metadata, Accept-Language, client hints that match) is never paced by
+        # address, so people behind one office or carrier address are never slowed; one added header isn't enough.
+        browser = presents_as_browser(browser_headers(get))
         tool = None if browser else tool_of(get("user-agent"))
         if not browser and not (tool is not None and tool["family"] in BENIGN_TOOL_FAMILIES):
             key = self._address_key(req)
@@ -1482,14 +1509,17 @@ class Engine:
         """
         What the collector last said about this request's session or visitor; None when nothing is
         flagged. Visitor flags are keyed by the address, which offices and carriers share: they only
-        apply to requests without a verified verdict from a public address, never to a person's live
-        session or your own servers.
+        apply to requests without a verified verdict from a public address that don't present as a
+        browser, never to a person's live session or your own servers.
         """
         if not self._pushed:
             return None
         sid = cookie_value(req.header("cookie"), SESSION_COOKIE)
         a = self.address_of(req)
-        address = a.address if self.collect.addresses != "off" and not verified and not a.internal else ""
+        # A person's browser runs the page and earns its own verdict, so a claim about its address (a
+        # scanner on the same office or carrier network) never applies to it, even before that verdict.
+        keyed = self.collect.addresses != "off" and not verified and not a.internal and not presents_as_browser(browser_headers(req.header))
+        address = a.address if keyed else ""
         now = now_ms()
         claims: List[Dict[str, str]] = []
         vid: Optional[str] = None  # the session's visitor id, else the address's
@@ -1529,8 +1559,17 @@ class Engine:
         """Pass a /_s/* request to Reguard; the answer's status, headers (ready to send) and body. 502 when it can't."""
         q = req.url.find("?")
         url = self.collector + _upstream_path(req.path.decoded) + (req.url[q:] if q >= 0 else "")
+        # The script goes out compressed when the browser takes it so: the built-in transport (http.client)
+        # never decodes, so the browser's Accept-Encoding is passed on and the answer comes back as Reguard
+        # encoded it. A custom transport may decode (requests and httpx do) and keep the header: it asks
+        # for nothing, and the answer goes out as the transport hands it over.
+        raw = isinstance(self.transport, HttpTransport)
+        upstream = self.headers_for_reguard(req)
+        accept = req.header("accept-encoding") if raw else None
+        if accept and not _BAD_HEADER_VALUE.search(accept):
+            upstream["accept-encoding"] = accept
         try:
-            status, headers, data = self.transport(req.method, url, self.headers_for_reguard(req), body)
+            status, headers, data = self.transport(req.method, url, upstream, body)
         except Exception as e:
             self.error(e)
             with self._lock:
@@ -1550,7 +1589,7 @@ class Engine:
             n = name.lower()
             if n == "set-cookie":
                 cookies.append(("set-cookie", value))
-            elif n not in STRIP_FROM_RESPONSE:
+            elif n not in STRIP_FROM_RESPONSE and (raw or n != "content-encoding"):
                 if n in index:  # one value per name, as fetch's Headers combines them
                     i = index[n]
                     out[i] = (n, f"{out[i][1]}, {value}")
@@ -1576,24 +1615,25 @@ class Engine:
             secure = req.secure
             decision = ctx.decision
             pace = ctx.paced
+            # A tool at work: a client that isn't a browser, or asks for what only tools ask for.
+            tool = watchworthy(
+                {
+                    "userAgent": get("user-agent") or "",
+                    "acceptLanguage": get("accept-language"),
+                    "accept": get("accept"),
+                    "secFetchMode": get("sec-fetch-mode"),
+                    "secChUa": get("sec-ch-ua"),
+                    "secure": secure,
+                    "path": path_only,
+                    "status": ctx.status,
+                }
+            )
             if not sid and decision is None:
                 # Requests without a session can only be grouped by the visitor's address: with
                 # addresses "off" there is nothing to group them by, so they are not sent at all.
                 if self.watch_sessionless is False or self.collect.addresses == "off":
                     return
-                watch = watchworthy(
-                    {
-                        "userAgent": get("user-agent") or "",
-                        "acceptLanguage": get("accept-language"),
-                        "accept": get("accept"),
-                        "secFetchMode": get("sec-fetch-mode"),
-                        "secChUa": get("sec-ch-ua"),
-                        "secure": secure,
-                        "path": path_only,
-                        "status": ctx.status,
-                    }
-                )
-                if not watch:
+                if not tool:
                     return
             a = self.address_of(req)
             visitor = self.visitor_hash(a.address) if not sid and a.address and self.collect.addresses != "off" else None
@@ -1655,9 +1695,15 @@ class Engine:
                 if len(self._queue) >= self.max_queue:
                     return
                 self._queue.append(ev)
+                # A decision (going faster than a person, a block) or a tool's request (a session lifted
+                # into a script, a scanner): Reguard judges now, not at the next tick; at most twice a second.
+                t = now_ms()
+                urgent = decision is not None or (tool and t - self._last_urgent >= 500)
+                if urgent:
+                    self._last_urgent = t
             self._ensure_flusher()
-            if decision is not None:
-                self._wake.set()  # a decision (going faster than a person, a block): Reguard judges now, not at the next tick
+            if urgent:
+                self._wake.set()  # the sender thread sends: the request never waits for it
             if ctx.inline_ok:
                 self.flush_if_stalled()
         except Exception as e:
@@ -1804,7 +1850,7 @@ class Engine:
     def status(self) -> Status:
         """For health endpoints: whether Reguard is on and reachable."""
         if not self.enabled:
-            return {"enabled": False, "site": None, "key_fingerprint": None, "collector": "off", "since": time.time(), "last_error": None, "fail_open": False, "queued": 0, "blocking": "off"}
+            return {"enabled": False, "site": None, "key_fingerprint": None, "collector": "off", "since": self._started, "last_error": None, "fail_open": False, "queued": 0, "blocking": "off"}
         with self._qlock:
             queued = len(self._queue)
         return {

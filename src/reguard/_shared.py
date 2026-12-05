@@ -35,6 +35,7 @@ __all__ = [
     "sign_verdict",
     "resolve_collect",
     "skip_matcher",
+    "protection_matcher",
     "collect_attributes",
     "collect_report",
     "normalize_endpoint",
@@ -47,6 +48,7 @@ __all__ = [
     "is_speculative_headers",
     "tool_of",
     "browser_incoherence",
+    "presents_as_browser",
     "watchworthy",
     "request_kind",
     "path_traits",
@@ -58,6 +60,7 @@ __all__ = [
     "parse_cidr",
     "ip_in_ranges",
     "is_public_ip",
+    "address_key",
     "detect_platform",
     "resolve_client_address",
     "client_ip_mode_problem",
@@ -381,25 +384,39 @@ def resolve_collect(input: Any, warn: Callable[[str], None] = lambda m: None) ->
 _QUERY_OR_FRAGMENT = re.compile(r"[?#]")
 
 
-def skip_matcher(patterns: Sequence[str]) -> Callable[[str], bool]:
+def skip_matcher(patterns: Sequence[str], ignore_case: bool = False) -> Callable[[str], bool]:
     """
     A matcher for skip patterns: ``*`` matches any characters (slashes included), and a pattern
-    ending in "/*" also matches the path without it ("/account/*" covers "/account").
+    ending in "/*" also matches the path without it ("/account/*" covers "/account"). Query and
+    fragment are ignored. Exemptions (block.allow) match exactly; protections use protection_matcher.
     """
     if not patterns:
         return lambda path: False
     compiled = []
     any_chars = _JS_DOT + "*"  # JavaScript's .* never crosses a line break (a decoded %0D, %0A)
+    # JavaScript's i flag (without u) never folds a non-ASCII character into an ASCII one: re.ASCII keeps
+    # the Kelvin sign or a dotless i from matching a letter of the pattern, as in Node. (Patterns are
+    # ASCII: the options take nothing else.)
+    flags = re.I | re.ASCII if ignore_case else 0
     for p in patterns:
         tail = p.endswith("/*")
         body = any_chars.join(re.escape(part) for part in (p[:-2] if tail else p).split("*"))
-        compiled.append(re.compile(body + ("(?:/" + any_chars + ")?" if tail else "")))
+        compiled.append(re.compile(body + ("(?:/" + any_chars + ")?" if tail else ""), flags))
 
     def match(path: str) -> bool:
         p = _QUERY_OR_FRAGMENT.split(path, 1)[0]
         return any(r.fullmatch(p) for r in compiled)
 
     return match
+
+
+def protection_matcher(patterns: Sequence[str]) -> Callable[[str], bool]:
+    """
+    A matcher for protections (require, collect.skip, ignore): as skip_matcher, ignoring case, since
+    servers that match paths case-insensitively (Express by default, files on macOS and Windows)
+    serve /API/x as /api/x.
+    """
+    return skip_matcher(patterns, True)
 
 
 def collect_attributes(c: CollectSettings) -> Dict[str, str]:
@@ -824,6 +841,23 @@ def browser_incoherence(h: Mapping[str, Any]) -> List[str]:
     return reasons
 
 
+def presents_as_browser(h: Mapping[str, Any]) -> bool:
+    """
+    Whether a request presents as a person's browser: a browser's user agent (not a tool's), the
+    fetch metadata every current browser sends to a secure origin (``secFetchDest``), and nothing
+    incoherent (Accept-Language present, client hints matching the user agent). A script that adds
+    one browser header doesn't pass. Such requests get to run the page and earn their own verdict:
+    pace and claims keyed by an address never apply to them.
+    """
+    ua = h.get("userAgent") or ""
+    if not _MOZILLA.match(ua) or not h.get("secFetchDest"):
+        return False
+    tool = tool_of(ua)
+    if tool and tool["family"] != "headless_browser":
+        return False
+    return not browser_incoherence(h)
+
+
 SENSITIVE_PATH = re.compile(
     r"^/(\.env|\.git|\.svn|\.hg|\.DS_Store|\.aws|\.ssh|\.htaccess|\.htpasswd|web\.config|wp-admin|wp-login\.php|xmlrpc\.php|phpinfo|phpmyadmin|server-status|server-info|actuator|backup|dump\.sql|config\.(?:json|ya?ml|php|js)|swagger|openapi|api-docs|admin|debug|console)(?=\Z|[/.?#_-])",
     re.I | re.ASCII,
@@ -1216,6 +1250,22 @@ def is_public_ip(address: str) -> bool:
     return b is not None and not any(_in_cidr(c, b) for c in _NON_PUBLIC)
 
 
+def address_key(address: Optional[str]) -> str:
+    """
+    What pace, claims and visitor hashes key an address by: an IPv6 address by its /64 (one host or
+    home network's whole block, which its owner can rotate through freely), an IPv4 one as it is.
+    "" for anything that isn't an address.
+    """
+    ip = normalize_ip(address)
+    if not ip:
+        return ""
+    if ":" not in ip:
+        return ip
+    b = parse_ip(ip)
+    assert b is not None  # normalize_ip only returns addresses it parsed
+    return f"{format_ip(b[:8] + bytes(8))}/64"
+
+
 class ResolvedAddress:
     """The visitor's address (normalized; "" when none could be read), whether it is internal, and where it came from."""
 
@@ -1301,12 +1351,15 @@ def resolve_client_address(peer: str, header: HeaderGetter, mode: Any = "auto", 
         return _result(ip, "header") if ip else _result(p, "socket")
     if isinstance(mode, Mapping) and "hops" in mode:
         # Each of your `hops` proxies appends one entry, so the visitor is the hops-th from the right,
-        # counted in X-Forwarded-For alone: the same with or without a connecting peer. A request that
-        # came around some of them carries fewer entries; the leftmost is then the nearest to the visitor.
+        # counted in X-Forwarded-For alone: the same with or without a connecting peer.
+        # Fewer entries than proxies: the request came around some of them, so no entry is known to be a
+        # proxy's. It's read as the default chain is (your own hops skipped, the connecting address when
+        # it's public), never by taking an entry the client may have written.
+        hops = int(mode["hops"])
         xff = _forwarded_of(header)
-        if not xff:
-            return _result(p, "socket")
-        return _result(xff[max(0, len(xff) - int(mode["hops"]))], "hops")
+        if len(xff) < hops:
+            return _walk(peer, header, [], "hops", False)
+        return _result(xff[len(xff) - hops], "hops")
     if isinstance(mode, Mapping) and "proxies" in mode:
         return _walk(peer, header, _compile(list(mode["proxies"])), "proxies", False)
     # auto
@@ -1355,8 +1408,9 @@ def client_ip_mode_problem(value: Any) -> Optional[str]:
 # Frameworks route on different forms of the same path: Flask, Django and Starlette on the decoded
 # one, static file servers on a decoded and normalized one. A rule checked against only one form can
 # be walked around with the other (`/%61pi/items` reaches `/api/items`). So every rule sees both:
-# `raw` (as sent, without query or fragment) and `decoded` (percent-decoded once, `//` collapsed and
-# dot segments resolved). Protections apply when either form matches; exemptions only when both do.
+# `raw` (as sent, without query or fragment) and `decoded` (percent-decoded once, `\` read as `/` as
+# URL parsers read it, `//` collapsed and dot segments resolved). Protections apply when either form
+# matches, ignoring case (protection_matcher); exemptions only when both do, exactly.
 # ---------------------------------------------------------------------------------------------
 
 
@@ -1448,16 +1502,19 @@ def canonical_path(target: Optional[str]) -> CanonicalPath:
     raw = t if cut is None else t[: cut.start()]
     if not raw.startswith("/"):
         raw = "/" + raw
-    return CanonicalPath(raw, normalize_segments(decode_once(raw)))
+    return CanonicalPath(raw, normalize_segments(decode_once(raw).replace("\\", "/")))
 
 
 def matches_either(matcher: Callable[[str], bool], p: CanonicalPath) -> bool:
-    """A protection (require, source maps, skip, ignore) applies when either form matches."""
+    """
+    A protection (require, source maps, skip, ignore) applies when either form matches; build its
+    matcher with protection_matcher, which ignores case.
+    """
     return matcher(p.raw) or matcher(p.decoded)
 
 
 def matches_both(matcher: Callable[[str], bool], p: CanonicalPath) -> bool:
-    """An exemption (block.allow) applies only when both forms match."""
+    """An exemption (block.allow) applies only when both forms match, exactly (skip_matcher)."""
     return matcher(p.raw) and matcher(p.decoded)
 
 

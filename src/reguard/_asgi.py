@@ -69,15 +69,17 @@ def request_from_scope(scope: Scope, native: Any = None) -> Request:
     )
 
 
-def _set(scope: Scope, verdict: Optional[Verdict], decision: Optional[Decision]) -> None:
-    scope[SCOPE_VERDICT_KEY] = verdict
-    scope[SCOPE_DECISION_KEY] = decision
+def _set(scope: Scope, verdict: Optional[Verdict], decision: Optional[Decision], keep: bool = False) -> None:
+    """The verdict and decision on the scope and its state; ``keep``: only where nothing is set yet."""
     state = scope.get("state")
     if state is None:
         state = scope["state"] = {}
+    places: List[Tuple[Any, str, Any]] = [(scope, SCOPE_VERDICT_KEY, verdict), (scope, SCOPE_DECISION_KEY, decision)]
     if isinstance(state, MutableMapping):
-        state[STATE_VERDICT_KEY] = verdict
-        state[STATE_DECISION_KEY] = decision
+        places += [(state, STATE_VERDICT_KEY, verdict), (state, STATE_DECISION_KEY, decision)]
+    for place, key, value in places:
+        if not keep or place.get(key) is None:
+            place[key] = value
 
 
 def _encode(headers: List[Tuple[str, str]]) -> List[Tuple[bytes, bytes]]:
@@ -144,10 +146,13 @@ class ASGIMiddleware:
         if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
-        _set(scope, None, None)
         if not eng.enabled:
+            # Without a key nothing is read or decided, and a verdict an outer instance set (a test's own,
+            # keyed middleware around the app's) stays as it is.
+            _set(scope, None, None, keep=True)
             await self.app(scope, receive, send)
             return
+        _set(scope, None, None)
         try:
             req = request_from_scope(scope)
         except Exception as e:
@@ -220,12 +225,14 @@ class ASGIMiddleware:
         try:
             body: Optional[bytes] = None
             if req.method not in ("GET", "HEAD"):
+                # Reports are small: read whole, here, so a visitor who leaves mid-upload fails this
+                # request alone (the server says so with http.disconnect, or raises from receive).
                 chunks: List[bytes] = []
                 size = 0
                 while True:
                     message = await receive()
                     if message.get("type") == "http.disconnect":
-                        return
+                        return  # gone: there is no one to answer
                     if message.get("type") != "http.request":
                         continue
                     chunk = bytes(message.get("body") or b"")
@@ -238,8 +245,11 @@ class ASGIMiddleware:
                 body = b"".join(chunks)
         except Exception as e:
             eng.error(e)
-            await send({"type": "http.response.start", "status": 502, "headers": [(b"content-length", b"0")]})
-            await send({"type": "http.response.body", "body": b"", "more_body": False})
+            try:
+                await send({"type": "http.response.start", "status": 502, "headers": [(b"content-length", b"0")]})
+                await send({"type": "http.response.body", "body": b"", "more_body": False})
+            except Exception:
+                pass  # the visitor left: servers may refuse to send on a closed connection
             return
         loop = asyncio.get_running_loop()
         status, headers, data = await loop.run_in_executor(None, eng.proxy, req, body)

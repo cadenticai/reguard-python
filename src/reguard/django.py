@@ -15,7 +15,9 @@ Hooks (``block.allow_if``, ``block.respond``, ``block.on_block``, ``ignore_if``,
 receive the Django request, so ``allow_if`` can check ``request.user``; under ASGI they run in
 Django's sync thread. ``block.respond`` may return an HttpResponse. A mistake in ``settings.REGUARD``
 raises ``reguard.ConfigError`` when Django loads its middleware. ``reguard.django.client()`` is the
-visitors API (``reguard.Client``) for the same settings.
+visitors API (``reguard.Client``) for the same settings. For templates (``inject`` False), add
+``"reguard"`` to ``INSTALLED_APPS`` and write ``{% load reguard %}{% reguard_script %}``: the tag,
+with the request's CSP nonce.
 """
 from __future__ import annotations
 
@@ -97,6 +99,16 @@ def _build(answer: Answer, head: bool = False) -> HttpResponse:
     return response
 
 
+def _keep_verdict(request: Any) -> None:
+    """
+    Without a key nothing is read or decided, and a verdict an outer instance set (a test's own, keyed
+    middleware around the app's) stays as it is: only what nobody set becomes None.
+    """
+    for name in ("reguard", "reguard_decision"):
+        if getattr(request, name, None) is None:
+            setattr(request, name, None)
+
+
 def _wrap_sync(content: Iterable[Any], ctx: RequestContext) -> Iterator[bytes]:
     try:
         for chunk in content:
@@ -163,11 +175,12 @@ class ReguardMiddleware:
     def __call__(self, request: Any) -> Any:
         if self.async_mode:
             return self.__acall__(request)
-        request.reguard = None
-        request.reguard_decision = None
         eng = self.engine
         if not eng.enabled:
+            _keep_verdict(request)
             return self.get_response(request)
+        request.reguard = None
+        request.reguard_decision = None
         try:
             req = request_from_django(request)
         except Exception as e:
@@ -201,11 +214,12 @@ class ReguardMiddleware:
     # -- async ------------------------------------------------------------------------------------
 
     async def __acall__(self, request: Any) -> Any:
-        request.reguard = None
-        request.reguard_decision = None
         eng = self.engine
         if not eng.enabled:
+            _keep_verdict(request)
             return await self.get_response(request)
+        request.reguard = None
+        request.reguard_decision = None
         try:
             req = request_from_django(request)
         except Exception as e:
@@ -292,7 +306,11 @@ class ReguardMiddleware:
         eng = self.engine
         body: Optional[bytes] = None
         if req.method not in ("GET", "HEAD"):
+            # Reports are small: read whole, here, so a visitor who leaves mid-upload (UnreadablePostError)
+            # fails this request alone.
             try:
+                if int(request.META.get("CONTENT_LENGTH") or 0) > PROXY_BODY_LIMIT:
+                    raise ValueError("request body over 1 MiB")
                 body = request.body
                 if len(body) > PROXY_BODY_LIMIT:  # type: ignore[arg-type]
                     raise ValueError("request body over 1 MiB")
@@ -334,5 +352,8 @@ def client() -> Client:
 
 
 def script_tag(nonce: Optional[str] = None) -> str:
-    """The script tag of the ReguardMiddleware Django loaded, for templates when ``inject`` is False."""
+    """
+    The script tag of the ReguardMiddleware Django loaded, for templates when ``inject`` is False
+    (in a template: ``{% load reguard %}{% reguard_script %}``, with "reguard" in INSTALLED_APPS).
+    """
     return _current.script_tag(nonce) if _current is not None else ""

@@ -2096,7 +2096,15 @@
       },
       {
         "address": "2001:db8::1",
-        "out": "84cHeuqvCKzVnw9w1nU87O"
+        "out": "ZYdtQ-d7vIgW6F5Jlinkn-"
+      },
+      {
+        "address": "2001:db8::2",
+        "out": "ZYdtQ-d7vIgW6F5Jlinkn-"
+      },
+      {
+        "address": "2001:db8:0:1::1",
+        "out": "0I9nXbuARgL8wbTRM3ME1V"
       },
       {
         "address": "",
@@ -2517,7 +2525,7 @@
       }
     },
     {
-      "why": "mode hops beyond the chain: the leftmost",
+      "why": "mode hops beyond the chain: read as the default chain is (a public peer is the visitor), never an entry the client may have written",
       "peer": "35.191.0.1",
       "headers": {
         "x-forwarded-for": "203.0.113.7"
@@ -2527,9 +2535,41 @@
       },
       "platform": null,
       "out": {
+        "address": "35.191.0.1",
+        "internal": false,
+        "via": "socket"
+      }
+    },
+    {
+      "why": "mode hops, fewer entries, private peer: the entry that private proxy appended",
+      "peer": "10.0.0.2",
+      "headers": {
+        "x-forwarded-for": "203.0.113.7"
+      },
+      "mode": {
+        "hops": 2
+      },
+      "platform": null,
+      "out": {
         "address": "203.0.113.7",
         "internal": false,
         "via": "hops"
+      }
+    },
+    {
+      "why": "mode hops, fewer entries, public peer (the client reached the app directly): the peer",
+      "peer": "198.51.100.30",
+      "headers": {
+        "x-forwarded-for": "6.6.6.6"
+      },
+      "mode": {
+        "hops": 2
+      },
+      "platform": null,
+      "out": {
+        "address": "198.51.100.30",
+        "internal": false,
+        "via": "socket"
       }
     },
     {
@@ -3096,6 +3136,158 @@
         "raw": "/A/%2E/B",
         "decoded": "/A/B"
       }
+    },
+    {
+      "target": "/api\\items",
+      "out": {
+        "raw": "/api\\items",
+        "decoded": "/api/items"
+      }
+    },
+    {
+      "target": "/api%5Citems",
+      "out": {
+        "raw": "/api%5Citems",
+        "decoded": "/api/items"
+      }
+    },
+    {
+      "target": "/a\\..\\admin",
+      "out": {
+        "raw": "/a\\..\\admin",
+        "decoded": "/admin"
+      }
+    }
+  ],
+  "addressKey": [
+    {
+      "address": "203.0.113.7",
+      "out": "203.0.113.7"
+    },
+    {
+      "address": "2001:db8:1:2:aaaa::1",
+      "out": "2001:db8:1:2::/64"
+    },
+    {
+      "address": "2001:0db8:0001:0002:ffff:ffff:ffff:ffff",
+      "out": "2001:db8:1:2::/64"
+    },
+    {
+      "address": "2001:db8::1",
+      "out": "2001:db8::/64"
+    },
+    {
+      "address": "::ffff:203.0.113.7",
+      "out": "203.0.113.7"
+    },
+    {
+      "address": "[2001:db8::5]:443",
+      "out": "2001:db8::/64"
+    },
+    {
+      "address": "fe80::1%eth0",
+      "out": "fe80::/64"
+    },
+    {
+      "address": "::1",
+      "out": "::/64"
+    },
+    {
+      "address": "unknown",
+      "out": ""
+    },
+    {
+      "address": "",
+      "out": ""
+    }
+  ],
+  "presentsAsBrowser": [
+    {
+      "why": "Chrome: user agent, Accept-Language, fetch metadata, matching client hints",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "accept-language": "en-US,en;q=0.9",
+        "sec-fetch-dest": "document",
+        "sec-fetch-mode": "navigate",
+        "sec-ch-ua": "\"Chromium\";v=\"157\", \"Google Chrome\";v=\"157\""
+      },
+      "out": true
+    },
+    {
+      "why": "Firefox (no client hints)",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 15.1; rv:140.0) Gecko/20100101 Firefox/140.0",
+        "accept-language": "en-US",
+        "sec-fetch-dest": "document",
+        "sec-fetch-mode": "navigate"
+      },
+      "out": true
+    },
+    {
+      "why": "Safari",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Safari/605.1.15",
+        "accept-language": "en-US",
+        "sec-fetch-dest": "document",
+        "sec-fetch-mode": "navigate"
+      },
+      "out": true
+    },
+    {
+      "why": "headless Chrome runs the page like any browser",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36",
+        "accept-language": "en-US",
+        "sec-fetch-dest": "document",
+        "sec-fetch-mode": "navigate",
+        "sec-ch-ua": "\"Chromium\";v=\"157\", \"HeadlessChrome\";v=\"157\""
+      },
+      "out": true
+    },
+    {
+      "why": "a script adding one browser header",
+      "headers": {
+        "sec-fetch-dest": "document"
+      },
+      "out": false
+    },
+    {
+      "why": "a browser user agent without Accept-Language",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "sec-fetch-dest": "document",
+        "sec-fetch-mode": "navigate"
+      },
+      "out": false
+    },
+    {
+      "why": "client hints that don't match the user agent",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "accept-language": "en-US",
+        "sec-fetch-dest": "document",
+        "sec-fetch-mode": "navigate",
+        "sec-ch-ua": "\"Chromium\";v=\"120\""
+      },
+      "out": false
+    },
+    {
+      "why": "no fetch metadata",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+        "accept-language": "en-US"
+      },
+      "out": false
+    },
+    {
+      "why": "a tool's user agent with browser headers",
+      "headers": {
+        "user-agent": "python-requests/2.32.3",
+        "accept-language": "en-US",
+        "sec-fetch-dest": "document",
+        "sec-fetch-mode": "navigate"
+      },
+      "out": false
     }
   ],
   "pathRules": [
@@ -3160,6 +3352,46 @@
         "*.map"
       ],
       "target": "/x.js%2Emap",
+      "either": true,
+      "both": false
+    },
+    {
+      "patterns": [
+        "/api/*"
+      ],
+      "target": "/API/items",
+      "either": true,
+      "both": false
+    },
+    {
+      "patterns": [
+        "/api/*"
+      ],
+      "target": "/api%5Citems",
+      "either": true,
+      "both": false
+    },
+    {
+      "patterns": [
+        "/api/*"
+      ],
+      "target": "/Api\\Items",
+      "either": true,
+      "both": false
+    },
+    {
+      "patterns": [
+        "/webhooks/*"
+      ],
+      "target": "/WEBHOOKS/stripe",
+      "either": true,
+      "both": false
+    },
+    {
+      "patterns": [
+        "/Account/*"
+      ],
+      "target": "/account/x",
       "either": true,
       "both": false
     }
@@ -4346,7 +4578,7 @@
           "set-cookie": [
             "_s=newsid; Path=/; HttpOnly"
           ],
-          "date": "Fri, 04 Dec 2026 22:24:52 GMT",
+          "date": "Sat, 05 Dec 2026 08:34:39 GMT",
           "connection": "keep-alive",
           "keep-alive": "timeout=5",
           "transfer-encoding": "chunked"
@@ -4464,7 +4696,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796423092863,
+              "at": 1796459679308,
               "method": "GET",
               "url": "/products/:n?ref=&utm_source=",
               "item": "EQSQYOIX3UDCQOXe",
@@ -4500,7 +4732,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796423092863,
+              "at": 1796459679309,
               "method": "GET",
               "url": "/api/items?page=&q=&cb=",
               "item": "bb5M4uAcUsxex9_w",
@@ -4554,7 +4786,7 @@
               "internal": true
             },
             {
-              "at": 1796423092863,
+              "at": 1796459679309,
               "method": "GET",
               "url": "/.env",
               "item": "GRD3wb1mRPtrqk1L",
@@ -4593,7 +4825,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796423092864,
+              "at": 1796459679310,
               "method": "GET",
               "url": "",
               "item": "EQSQYOIX3UDCQOXe",
@@ -4632,7 +4864,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796423092864,
+              "at": 1796459679310,
               "method": "GET",
               "url": "",
               "item": "bb5M4uAcUsxex9_w",
@@ -4689,7 +4921,7 @@
               "internal": true
             },
             {
-              "at": 1796423092864,
+              "at": 1796459679310,
               "method": "GET",
               "url": "",
               "item": "GRD3wb1mRPtrqk1L",
@@ -4732,7 +4964,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796423092865,
+              "at": 1796459679311,
               "method": "GET",
               "url": "",
               "traits": {
@@ -4770,7 +5002,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796423092865,
+              "at": 1796459679311,
               "method": "GET",
               "url": "",
               "traits": {
@@ -5430,6 +5662,172 @@
               "reason": "pace",
               "dryRun": true
             }
+          }
+        ]
+      },
+      {
+        "why": "pace: a person's browser is never paced; a script adding one browser header is",
+        "options": {
+          "block": {
+            "pace": {
+              "documents": {
+                "burst": 1,
+                "perSecond": 0.001
+              }
+            }
+          }
+        },
+        "peer": "127.0.0.1",
+        "steps": [
+          {
+            "path": "/docs/p1",
+            "headers": {
+              "x-forwarded-for": "203.0.113.64",
+              "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+              "accept-language": "en-US",
+              "sec-fetch-dest": "document",
+              "sec-fetch-mode": "navigate"
+            },
+            "app": {
+              "status": 200,
+              "contentType": "text/html",
+              "body": "<html><head></head><body>p</body></html>"
+            }
+          },
+          {
+            "path": "/docs/p2",
+            "headers": {
+              "x-forwarded-for": "203.0.113.64",
+              "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+              "accept-language": "en-US",
+              "sec-fetch-dest": "document",
+              "sec-fetch-mode": "navigate"
+            },
+            "app": {
+              "status": 200,
+              "contentType": "text/html",
+              "body": "<html><head></head><body>p</body></html>"
+            }
+          },
+          {
+            "path": "/docs/s1",
+            "headers": {
+              "x-forwarded-for": "203.0.113.65",
+              "sec-fetch-dest": "document"
+            },
+            "app": {
+              "status": 200,
+              "contentType": "text/html",
+              "body": "<html><head></head><body>p</body></html>"
+            }
+          },
+          {
+            "path": "/docs/s2",
+            "headers": {
+              "x-forwarded-for": "203.0.113.65",
+              "sec-fetch-dest": "document"
+            },
+            "app": {
+              "status": 200,
+              "contentType": "text/html",
+              "body": "<html><head></head><body>p</body></html>"
+            }
+          }
+        ],
+        "expect": [
+          {
+            "status": 200,
+            "appRan": true,
+            "retryAfter": null,
+            "code": null,
+            "decision": null
+          },
+          {
+            "status": 200,
+            "appRan": true,
+            "retryAfter": null,
+            "code": null,
+            "decision": null
+          },
+          {
+            "status": 200,
+            "appRan": true,
+            "retryAfter": null,
+            "code": null,
+            "decision": null
+          },
+          {
+            "status": 429,
+            "appRan": false,
+            "retryAfter": "2",
+            "code": null,
+            "decision": null
+          }
+        ]
+      },
+      {
+        "why": "require: case and backslash variants are protected; an exemption needs an exact match",
+        "options": {
+          "block": {
+            "require": [
+              "/api/*"
+            ],
+            "allow": [
+              "/webhooks/*"
+            ]
+          }
+        },
+        "peer": "127.0.0.1",
+        "steps": [
+          {
+            "path": "/API/items",
+            "app": {
+              "status": 200,
+              "contentType": "application/json",
+              "body": "{\"ok\":true}"
+            }
+          },
+          {
+            "path": "/api%5Citems",
+            "app": {
+              "status": 200,
+              "contentType": "application/json",
+              "body": "{\"ok\":true}"
+            }
+          },
+          {
+            "path": "/WEBHOOKS/stripe",
+            "headers": {
+              "cookie": "_s=sid_scn_0123456789ab; _sv=v1.eyJ2IjoxLCJzaWQiOiJzaWRfc2NuXzAxMjM0NTY3ODlhYiIsInNpdGUiOiJzaXRlX3ZlYzEiLCJvdXRjb21lIjoicmV2aWV3IiwiY2xhaW1zIjpbeyJydWxlIjoiZXh0cmFjdGlvbi5jbGFpbS54IiwibGFiZWwiOiJ1bmF1dGhvcml6ZWRfZXh0cmFjdGlvbiIsInN0YWdlIjoiY2FuZGlkYXRlIn1dLCJleHAiOjQxMDI0NDQ4MDAwMDB9.gTaK4O71RPUsVULr3wRTGSv7HC3pIbP4avBZ8gOqHzE"
+            },
+            "app": {
+              "status": 200,
+              "contentType": "application/json",
+              "body": "{\"ok\":true}"
+            }
+          }
+        ],
+        "expect": [
+          {
+            "status": 429,
+            "appRan": false,
+            "retryAfter": "5",
+            "code": "reguard.require",
+            "decision": null
+          },
+          {
+            "status": 429,
+            "appRan": false,
+            "retryAfter": "5",
+            "code": "reguard.require",
+            "decision": null
+          },
+          {
+            "status": 429,
+            "appRan": false,
+            "retryAfter": "120",
+            "code": "reguard.blocked",
+            "decision": null
           }
         ]
       },
