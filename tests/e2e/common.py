@@ -20,17 +20,17 @@ from reguard._shared import cookie_value, verify_verdict  # noqa: E402
 PAGE = b"<!doctype html><html><head><title>e2e</title></head><body><a href='/next'>next</a></body></html>"
 
 
-class CountingTransport:
-    """The real transport, counting the summary batches the collector accepted."""
+class CountingTransport(HttpTransport):
+    """The real transport (so /_s/* passes the script compressed, as in production), counting the summary batches the collector accepted."""
 
     def __init__(self) -> None:
-        self.inner = HttpTransport()
+        super().__init__()
         self.ok = 0
         self.failed: List[int] = []
         self.lock = threading.Lock()
 
     def __call__(self, method: str, url: str, headers: Dict[str, str], body: Optional[bytes]) -> Any:
-        status, h, data = self.inner(method, url, headers, body)
+        status, h, data = super().__call__(method, url, headers, body)
         if url.endswith("/_s/v1/server"):
             with self.lock:
                 if 200 <= status < 300:
