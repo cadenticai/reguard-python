@@ -103,7 +103,7 @@ QUIET = {"requests": False}  # no summaries
 def test_site_and_exports() -> None:
     assert reguard.wsgi(lambda e, s: [], key=KEY, collect=QUIET).site == "shop"
     assert reguard.asgi(lambda *a: None, key=KEY, collect=QUIET).site == "shop"
-    assert reguard.__version__ == "0.10.1"
+    assert reguard.__version__ == "0.11.0"
 
 
 class TestServingReguard:
@@ -254,7 +254,7 @@ class TestVerdicts:
         v = got[0]
         assert isinstance(v, Verdict) and v.sid == SID and got[1] is v
         assert v.flagged() is True
-        assert v.flagged(labels=["rea"]) is False
+        assert v.flagged(labels=["reverse_engineering"]) is False
         assert v.flagged(min_stage="alert") is False
         got.clear()
         call_wsgi(mw, "GET", "/", {"cookie": f"_s={SID}; _sv=v1.forged.sig"})
@@ -308,7 +308,7 @@ class TestBlocking:
     def test_never_reguard_paths_labels_and_status(self, collector: StandInCollector, opened: List[Any]) -> None:
         cookie = flagged_cookie()
         assert call_wsgi(make(routes, collector, opened, block=True), "GET", "/_s/sdk.js", {"cookie": cookie}).status == 200
-        assert call_wsgi(make(routes, collector, opened, block={"labels": ["rea"]}), "GET", "/", {"cookie": cookie}).status == 200
+        assert call_wsgi(make(routes, collector, opened, block={"labels": ["reverse_engineering"]}), "GET", "/", {"cookie": cookie}).status == 200
         assert call_wsgi(make(routes, collector, opened, block={"labels": ["unauthorized_extraction"], "status": 403}), "GET", "/", {"cookie": cookie}).status == 403
         assert call_wsgi(make(routes, collector, opened, block={"min_stage": "alert"}), "GET", "/", {"cookie": cookie}).status == 200
 
@@ -339,7 +339,7 @@ class TestBlockingWithoutTheBrowser:
         assert call_wsgi(mw, "GET", "/_s/sdk.js").status == 200  # never /_s/*
         # Someone else behind the same address, with a live clean session of their own: not blocked.
         assert call_wsgi(mw, "GET", "/api/items", {**come, "cookie": fresh_cookie("c" * 24)}).status == 200
-        narrow = make(routes, collector, opened, block={"labels": ["rea"]})
+        narrow = make(routes, collector, opened, block={"labels": ["reverse_engineering"]})
         call_wsgi(narrow, "GET", "/api/items", {"cookie": f"_s={sid}"})
         narrow.flush()
         assert call_wsgi(narrow, "GET", "/api/items", {"cookie": f"_s={sid}"}).status == 200

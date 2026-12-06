@@ -57,7 +57,7 @@ if TYPE_CHECKING:
     from ._asgi import ASGIApp
     from ._wsgi import WSGIApp
 
-__version__ = "0.10.1"
+__version__ = "0.11.0"
 __all__ = [
     "wsgi",
     "asgi",

@@ -3804,7 +3804,7 @@
       "claims": [
         {
           "rule": "r.a",
-          "label": "rea",
+          "label": "reverse_engineering",
           "stage": "candidate"
         },
         {
@@ -3819,7 +3819,7 @@
       "claims": [
         {
           "rule": "r.a",
-          "label": "rea",
+          "label": "reverse_engineering",
           "stage": "candidate"
         },
         {
@@ -3835,7 +3835,7 @@
       "claims": [
         {
           "rule": "r.a",
-          "label": "rea",
+          "label": "reverse_engineering",
           "stage": "candidate"
         },
         {
@@ -3851,7 +3851,7 @@
       "claims": [
         {
           "rule": "r.a",
-          "label": "rea",
+          "label": "reverse_engineering",
           "stage": "candidate"
         },
         {
@@ -3861,7 +3861,7 @@
         }
       ],
       "labels": [
-        "rea"
+        "reverse_engineering"
       ],
       "minStage": "alert",
       "out": false
@@ -3870,7 +3870,7 @@
       "claims": [
         {
           "rule": "r.a",
-          "label": "rea",
+          "label": "reverse_engineering",
           "stage": "candidate"
         },
         {
@@ -3886,7 +3886,7 @@
       "claims": [
         {
           "rule": "r.a",
-          "label": "rea",
+          "label": "reverse_engineering",
           "stage": "candidate"
         },
         {
@@ -3906,7 +3906,7 @@
       "claims": [
         {
           "rule": "r.a",
-          "label": "rea",
+          "label": "reverse_engineering",
           "stage": "candidate"
         },
         {
@@ -4059,25 +4059,25 @@
         },
         {
           "rule": "custom.rule",
-          "label": "rea",
+          "label": "reverse_engineering",
           "stage": "candidate"
         }
       ],
       "issuedAt": 1800000000000,
-      "out": "_s=sid_fixed_abc; _sv=v1.eyJ2IjoxLCJzaWQiOiJzaWRfZml4ZWRfYWJjIiwic2l0ZSI6InNpdGVfdmVjMSIsIm91dGNvbWUiOiJyZXZpZXciLCJjbGFpbXMiOlt7InJ1bGUiOiJ0ZXN0LmNsYWltLnVuYXV0aG9yaXplZF9leHRyYWN0aW9uIiwibGFiZWwiOiJ1bmF1dGhvcml6ZWRfZXh0cmFjdGlvbiIsInN0YWdlIjoiYWxlcnQifSx7InJ1bGUiOiJjdXN0b20ucnVsZSIsImxhYmVsIjoicmVhIiwic3RhZ2UiOiJjYW5kaWRhdGUifV0sImV4cCI6MTgwMDAwMDYwMDAwMH0.87G_bXDbpUymB0C0L_5OUrzEjY4x63fDG9M7MfJDqrg"
+      "out": "_s=sid_fixed_abc; _sv=v1.eyJ2IjoxLCJzaWQiOiJzaWRfZml4ZWRfYWJjIiwic2l0ZSI6InNpdGVfdmVjMSIsIm91dGNvbWUiOiJyZXZpZXciLCJjbGFpbXMiOlt7InJ1bGUiOiJ0ZXN0LmNsYWltLnVuYXV0aG9yaXplZF9leHRyYWN0aW9uIiwibGFiZWwiOiJ1bmF1dGhvcml6ZWRfZXh0cmFjdGlvbiIsInN0YWdlIjoiYWxlcnQifSx7InJ1bGUiOiJjdXN0b20ucnVsZSIsImxhYmVsIjoicmV2ZXJzZV9lbmdpbmVlcmluZyIsInN0YWdlIjoiY2FuZGlkYXRlIn1dLCJleHAiOjE4MDAwMDA2MDAwMDB9.L3Y3H29tLiQ7MQLGvrw6oOIU4stheq_ffhDc3xwKdag"
     },
     {
       "sid": "sid_with_visitor",
       "claims": [
         {
-          "rule": "test.claim.rea",
-          "label": "rea",
+          "rule": "test.claim.reverse_engineering",
+          "label": "reverse_engineering",
           "stage": "alert"
         }
       ],
       "issuedAt": 1800000000000,
       "visitor": "vis_AbCdEfGhIjKlMnOpQrStUv",
-      "out": "_s=sid_with_visitor; _sv=v1.eyJ2IjoxLCJzaWQiOiJzaWRfd2l0aF92aXNpdG9yIiwic2l0ZSI6InNpdGVfdmVjMSIsIm91dGNvbWUiOiJyZXZpZXciLCJjbGFpbXMiOlt7InJ1bGUiOiJ0ZXN0LmNsYWltLnJlYSIsImxhYmVsIjoicmVhIiwic3RhZ2UiOiJhbGVydCJ9XSwiZXhwIjoxODAwMDAwNjAwMDAwLCJ2aWQiOiJ2aXNfQWJDZEVmR2hJaktsTW5PcFFyU3RVdiJ9.u8pU_xauL2ggLtzLFYligziqDDnzH8vFxgk30FO_Y7s"
+      "out": "_s=sid_with_visitor; _sv=v1.eyJ2IjoxLCJzaWQiOiJzaWRfd2l0aF92aXNpdG9yIiwic2l0ZSI6InNpdGVfdmVjMSIsIm91dGNvbWUiOiJyZXZpZXciLCJjbGFpbXMiOlt7InJ1bGUiOiJ0ZXN0LmNsYWltLnJldmVyc2VfZW5naW5lZXJpbmciLCJsYWJlbCI6InJldmVyc2VfZW5naW5lZXJpbmciLCJzdGFnZSI6ImFsZXJ0In1dLCJleHAiOjE4MDAwMDA2MDAwMDAsInZpZCI6InZpc19BYkNkRWZHaElqS2xNbk9wUXJTdFV2In0.h0DAPrLb0MtF0Cs7noSBvynwmvgNCHRNvn2m7EqOFss"
     }
   ],
   "verdictVisitor": [
@@ -4106,8 +4106,8 @@
               "sid": "psid_1",
               "claims": [
                 {
-                  "rule": "test.claim.rea",
-                  "label": "rea",
+                  "rule": "test.claim.reverse_engineering",
+                  "label": "reverse_engineering",
                   "stage": "alert"
                 }
               ],
@@ -4127,8 +4127,8 @@
               "sid": "psid_2",
               "claims": [
                 {
-                  "rule": "test.claim.rea",
-                  "label": "rea",
+                  "rule": "test.claim.reverse_engineering",
+                  "label": "reverse_engineering",
                   "stage": "alert"
                 }
               ]
@@ -4147,8 +4147,8 @@
               "sid": "psid_3",
               "claims": [
                 {
-                  "rule": "test.claim.rea",
-                  "label": "rea",
+                  "rule": "test.claim.reverse_engineering",
+                  "label": "reverse_engineering",
                   "stage": "alert"
                 }
               ],
@@ -4167,8 +4167,8 @@
     "cases": [
       {
         "name": "valid",
-        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"rea\"]}}}",
-        "header": "t=1800000000,v1=f0a1eb4c61f99825a86e0ec6beac9b6796ab52bdf58d58b0f9ba946a158ee4a1",
+        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
+        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
         "secret": "rgwh_vectorSecret0123456789abcdEF",
         "now": 1800000010,
         "out": {
@@ -4178,8 +4178,8 @@
       },
       {
         "name": "valid with the previous secret, during a rotation",
-        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"rea\"]}}}",
-        "header": "t=1800000000,v1=f0a1eb4c61f99825a86e0ec6beac9b6796ab52bdf58d58b0f9ba946a158ee4a1,v1=06f66ebbc0176d36c61d05555e209365dd0fa4125a052c17f2ea335250de1da4",
+        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
+        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72,v1=0891a844bb1a1e4468bfd389cf0dfa0658dfa89001f543f03a5b24eefc6b725b",
         "secret": "rgwh_previousSecret9876543210zyxWV",
         "now": 1800000000,
         "out": {
@@ -4189,8 +4189,8 @@
       },
       {
         "name": "valid at the edge of the tolerance",
-        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"rea\"]}}}",
-        "header": "t=1800000000,v1=f0a1eb4c61f99825a86e0ec6beac9b6796ab52bdf58d58b0f9ba946a158ee4a1",
+        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
+        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
         "secret": "rgwh_vectorSecret0123456789abcdEF",
         "now": 1800000300,
         "out": {
@@ -4200,8 +4200,8 @@
       },
       {
         "name": "tampered body",
-        "payload": "{\"id\":\"evt_43\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"rea\"]}}}",
-        "header": "t=1800000000,v1=f0a1eb4c61f99825a86e0ec6beac9b6796ab52bdf58d58b0f9ba946a158ee4a1",
+        "payload": "{\"id\":\"evt_43\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
+        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
         "secret": "rgwh_vectorSecret0123456789abcdEF",
         "now": 1800000000,
         "out": {
@@ -4211,8 +4211,8 @@
       },
       {
         "name": "wrong secret",
-        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"rea\"]}}}",
-        "header": "t=1800000000,v1=f0a1eb4c61f99825a86e0ec6beac9b6796ab52bdf58d58b0f9ba946a158ee4a1",
+        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
+        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
         "secret": "rgwh_someoneElse",
         "now": 1800000000,
         "out": {
@@ -4222,8 +4222,8 @@
       },
       {
         "name": "replayed later",
-        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"rea\"]}}}",
-        "header": "t=1800000000,v1=f0a1eb4c61f99825a86e0ec6beac9b6796ab52bdf58d58b0f9ba946a158ee4a1",
+        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
+        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
         "secret": "rgwh_vectorSecret0123456789abcdEF",
         "now": 1800000301,
         "out": {
@@ -4233,8 +4233,8 @@
       },
       {
         "name": "signed in the future",
-        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"rea\"]}}}",
-        "header": "t=1800000000,v1=f0a1eb4c61f99825a86e0ec6beac9b6796ab52bdf58d58b0f9ba946a158ee4a1",
+        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
+        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
         "secret": "rgwh_vectorSecret0123456789abcdEF",
         "now": 1799999699,
         "out": {
@@ -4244,8 +4244,8 @@
       },
       {
         "name": "tolerance 0 skips the time check",
-        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"rea\"]}}}",
-        "header": "t=1800000000,v1=f0a1eb4c61f99825a86e0ec6beac9b6796ab52bdf58d58b0f9ba946a158ee4a1",
+        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
+        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
         "secret": "rgwh_vectorSecret0123456789abcdEF",
         "now": 1800086400,
         "tolerance": 0,
@@ -4256,7 +4256,7 @@
       },
       {
         "name": "no header",
-        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"rea\"]}}}",
+        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
         "header": null,
         "secret": "rgwh_vectorSecret0123456789abcdEF",
         "now": 1800000000,
@@ -4267,8 +4267,8 @@
       },
       {
         "name": "no secret",
-        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"rea\"]}}}",
-        "header": "t=1800000000,v1=f0a1eb4c61f99825a86e0ec6beac9b6796ab52bdf58d58b0f9ba946a158ee4a1",
+        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
+        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
         "secret": null,
         "now": 1800000000,
         "out": {
@@ -4278,8 +4278,8 @@
       },
       {
         "name": "malformed: no t",
-        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"rea\"]}}}",
-        "header": "v1=f0a1eb4c61f99825a86e0ec6beac9b6796ab52bdf58d58b0f9ba946a158ee4a1",
+        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
+        "header": "v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
         "secret": "rgwh_vectorSecret0123456789abcdEF",
         "now": 1800000000,
         "out": {
@@ -4289,7 +4289,7 @@
       },
       {
         "name": "malformed: short signature",
-        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"rea\"]}}}",
+        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
         "header": "t=1800000000,v1=abc123",
         "secret": "rgwh_vectorSecret0123456789abcdEF",
         "now": 1800000000,
@@ -4300,8 +4300,8 @@
       },
       {
         "name": "unknown schemes are ignored",
-        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"rea\"]}}}",
-        "header": "t=1800000000,v1=f0a1eb4c61f99825a86e0ec6beac9b6796ab52bdf58d58b0f9ba946a158ee4a1,v0=deadbeef,x=1",
+        "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
+        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72,v0=deadbeef,x=1",
         "secret": "rgwh_vectorSecret0123456789abcdEF",
         "now": 1800000000,
         "out": {
@@ -4578,7 +4578,7 @@
           "set-cookie": [
             "_s=newsid; Path=/; HttpOnly"
           ],
-          "date": "Sat, 05 Dec 2026 08:34:39 GMT",
+          "date": "Sun, 06 Dec 2026 07:31:59 GMT",
           "connection": "keep-alive",
           "keep-alive": "timeout=5",
           "transfer-encoding": "chunked"
@@ -4696,7 +4696,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796459679308,
+              "at": 1796542319979,
               "method": "GET",
               "url": "/products/:n?ref=&utm_source=",
               "item": "EQSQYOIX3UDCQOXe",
@@ -4732,7 +4732,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796459679309,
+              "at": 1796542319979,
               "method": "GET",
               "url": "/api/items?page=&q=&cb=",
               "item": "bb5M4uAcUsxex9_w",
@@ -4786,7 +4786,7 @@
               "internal": true
             },
             {
-              "at": 1796459679309,
+              "at": 1796542319979,
               "method": "GET",
               "url": "/.env",
               "item": "GRD3wb1mRPtrqk1L",
@@ -4825,7 +4825,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796459679310,
+              "at": 1796542319980,
               "method": "GET",
               "url": "",
               "item": "EQSQYOIX3UDCQOXe",
@@ -4864,7 +4864,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796459679310,
+              "at": 1796542319980,
               "method": "GET",
               "url": "",
               "item": "bb5M4uAcUsxex9_w",
@@ -4921,7 +4921,7 @@
               "internal": true
             },
             {
-              "at": 1796459679310,
+              "at": 1796542319980,
               "method": "GET",
               "url": "",
               "item": "GRD3wb1mRPtrqk1L",
@@ -4964,7 +4964,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796459679311,
+              "at": 1796542319981,
               "method": "GET",
               "url": "",
               "traits": {
@@ -5002,7 +5002,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796459679311,
+              "at": 1796542319981,
               "method": "GET",
               "url": "",
               "traits": {

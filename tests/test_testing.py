@@ -32,7 +32,7 @@ def test_test_key() -> None:
 
 
 def test_claim() -> None:
-    assert claim("rea") == reguard.Claim("test.claim.rea", "rea", "alert")
+    assert claim("reverse_engineering") == reguard.Claim("test.claim.reverse_engineering", "reverse_engineering", "alert")
     assert claim("unauthorized_extraction", "candidate", "custom.rule") == reguard.Claim("custom.rule", "unauthorized_extraction", "candidate")
 
 
@@ -44,7 +44,7 @@ def test_a_clean_visitor_and_a_flagged_one() -> None:
     assert call_wsgi(mw, "GET", "/", {"cookie": cookie}).text == "sid_mine_0123456789 review 1"
     blocking = middleware(key, block={"min_stage": "alert"})
     assert call_wsgi(blocking, "GET", "/api/x", {"cookie": cookie}).status == 429
-    assert call_wsgi(blocking, "GET", "/api/x", {"cookie": verdict_cookie(key, claims=[claim("rea", "candidate")])}).status == 200
+    assert call_wsgi(blocking, "GET", "/api/x", {"cookie": verdict_cookie(key, claims=[claim("reverse_engineering", "candidate")])}).status == 200
     assert call_asgi(reguard.asgi(_asgi, key=key, block=True, transport=FakeTransport(), logger=False, flush_interval=3600), "GET", "/x", {"cookie": cookie}).status == 429
 
 

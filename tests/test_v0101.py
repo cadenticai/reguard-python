@@ -269,7 +269,7 @@ class TestWithoutAKey:
 
         inner = reguard.wsgi(app, key="", logger=False)
         outer = serve(app=inner, collect={"requests": False}, block={"dry_run": True})
-        call_wsgi(outer, "GET", "/api/x", {"cookie": verdict_cookie(KEY, claims=[claim("rea")], sid="sid_outer_0123456789")})
+        call_wsgi(outer, "GET", "/api/x", {"cookie": verdict_cookie(KEY, claims=[claim("reverse_engineering")], sid="sid_outer_0123456789")})
         v, d = seen[0]
         assert v is not None and v.sid == "sid_outer_0123456789" and d is not None and d.reason == "flagged"
         alone = call_wsgi(inner, "GET", "/api/x")  # by itself it still sets the slots, to None
@@ -285,7 +285,7 @@ class TestWithoutAKey:
 
         inner = reguard.asgi(app, key="", logger=False)
         outer = serve("asgi", app=inner, collect={"requests": False}, block={"dry_run": True})
-        call_asgi(outer, "GET", "/api/x", {"cookie": verdict_cookie(KEY, claims=[claim("rea")], sid="sid_outer_0123456789")})
+        call_asgi(outer, "GET", "/api/x", {"cookie": verdict_cookie(KEY, claims=[claim("reverse_engineering")], sid="sid_outer_0123456789")})
         v, state, d = seen[0]
         assert v is not None and v.sid == "sid_outer_0123456789" and state is v and d is not None and d.reason == "flagged"
         scope = call_asgi(inner, "GET", "/api/x").extra
@@ -323,7 +323,7 @@ class TestHintsAndLogs:
         logger, lines = test_logger()
         mw = serve(logger=logger, block={"dry_run": True}, collect={"requests": False})
         mw.engine._dry_since -= 61_000
-        call_wsgi(mw, "GET", "/api/x", {"cookie": verdict_cookie(KEY, claims=[claim("rea")])})
+        call_wsgi(mw, "GET", "/api/x", {"cookie": verdict_cookie(KEY, claims=[claim("reverse_engineering")])})
         assert [m for m in lines.messages(logging.INFO) if m.startswith("dry run")] == ["dry run: would have answered 1 request in the last minute (flagged 1)"]
 
     def test_hops_with_fewer_entries_reads_the_chain_as_the_default_does(self) -> None:

@@ -698,7 +698,7 @@ class TestVerdicts:
 
     def test_sources_browser_server_and_both(self) -> None:
         sid = "b" * 24
-        reply = {"flagged": {"sessions": [{"sid": sid, "claims": [{"rule": "x.server", "label": "rea", "stage": "alert"}]}]}}
+        reply = {"flagged": {"sessions": [{"sid": sid, "claims": [{"rule": "x.server", "label": "reverse_engineering", "stage": "alert"}]}]}}
         transport = FakeTransport(server_reply=reply)
         mw = serve(transport=transport)
         call_wsgi(mw, "GET", "/api/x", {"cookie": f"_s={sid}"})
@@ -720,13 +720,13 @@ class TestVerdicts:
         assert browser.source == "browser" and browser.claims == ()
 
     def test_claims_and_verdicts_are_hashable_values(self) -> None:
-        a = reguard.Claim("r", "rea", "alert")
-        assert {a, reguard.Claim("r", "rea", "alert")} == {a}
+        a = reguard.Claim("r", "reverse_engineering", "alert")
+        assert {a, reguard.Claim("r", "reverse_engineering", "alert")} == {a}
         v = reguard.Verdict(sid="s", site="shop", outcome="review", claims=[a], exp=1)
         assert v.claims == (a,) and hash(v) == hash(reguard.Verdict(sid="s", site="shop", outcome="review", claims=(a,), exp=1))
-        assert v.flagged() and v.flagged("rea") and v.flagged(["rea"]) and not v.flagged("automated_exploration")
+        assert v.flagged() and v.flagged("reverse_engineering") and v.flagged(["reverse_engineering"]) and not v.flagged("automated_exploration")
         assert v.flagged(min_stage="no-such-stage")  # an unknown stage ranks lowest
-        assert v.to_dict()["claims"] == [{"rule": "r", "label": "rea", "stage": "alert"}]
+        assert v.to_dict()["claims"] == [{"rule": "r", "label": "reverse_engineering", "stage": "alert"}]
 
     def test_falcon_requests(self) -> None:
         v = reguard.Verdict(sid="s", site="shop", outcome="review", claims=[], exp=1)

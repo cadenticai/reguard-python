@@ -28,7 +28,7 @@ KEY = test_key("shop")
 VID = "vis_AbCdEfGhIjKlMnOpQrStUv"
 OTHER = "vis_ZyXwVuTsRqPoNmLkJiHgFe"
 QUIET: Dict[str, Any] = {"logger": False, "flush_interval": 3600}
-REA = {"rule": "test.claim.rea", "label": "rea", "stage": "alert"}
+REA = {"rule": "test.claim.rea", "label": "reverse_engineering", "stage": "alert"}
 CRAWL = {"rule": "test.claim.crawl", "label": "automated_exploration", "stage": "candidate"}
 ADDRESS = "203.0.113.50"  # through the loopback proxy the tests call from
 VISITORS = "/v1/visitors/"
@@ -178,7 +178,7 @@ def raises_config_error(fn: Callable[[], Any]) -> reguard.ConfigError:
 
 class TestClient:
     def test_looks_a_visitor_up_and_reads_the_event_feed(self) -> None:
-        visitor = {"id": VID, "caught": True, "labels": ["rea"], "firstSeen": "2026-12-01T00:00:00Z", "counts": {"catches": 1, "blocked": 0, "wouldBlock": 1, "returns": 0}}
+        visitor = {"id": VID, "caught": True, "labels": ["reverse_engineering"], "firstSeen": "2026-12-01T00:00:00Z", "counts": {"catches": 1, "blocked": 0, "wouldBlock": 1, "returns": 0}}
         page = {"events": [{"id": "evt_7", "type": "visitor.caught", "created": 1, "site": "shop", "data": {"visitor": visitor}}], "next": "evt_7", "hasMore": False}
         api = ApiTransport(lambda url: (200, {"visitor": visitor}) if VISITORS in url else (200, page))
         client = reguard.Client(key=KEY, collector="https://collector.test/_s/", transport=api)
@@ -526,7 +526,7 @@ class TestTestingHelpers:
         assert reguard.testing.__all__ == ["test_key", "claim", "verdict_cookie", "sign_webhook"]
 
     def test_verdict_cookie_names_the_visitor_last(self) -> None:
-        cookie = verdict_cookie(KEY, claims=[claim("rea")], sid="sid_v", issued_at=T * 1000, visitor=VID)
+        cookie = verdict_cookie(KEY, claims=[claim("reverse_engineering")], sid="sid_v", issued_at=T * 1000, visitor=VID)
         p = payload_of(cookie)
         assert list(p) == ["v", "sid", "site", "outcome", "claims", "exp", "vid"] and p["vid"] == VID
         assert "vid" not in payload_of(verdict_cookie(KEY, visitor=""))  # empty: none, as Node

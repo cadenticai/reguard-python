@@ -35,7 +35,7 @@ __all__ = [
 # Types
 # ---------------------------------------------------------------------------------------------
 
-Label = Literal["rea", "automated_exploration", "unauthorized_extraction"]
+Label = Literal["reverse_engineering", "automated_exploration", "unauthorized_extraction"]
 """What a claim says the visitor is doing."""
 Stage = Literal["candidate", "alert", "enforce"]
 """How far the rule behind a claim has been validated (candidate: still on trial)."""
@@ -201,7 +201,7 @@ def _show(v: Any) -> str:
     return "a function" if callable(v) else repr(v)
 
 
-LABELS: Tuple[str, ...] = ("rea", "automated_exploration", "unauthorized_extraction")
+LABELS: Tuple[str, ...] = ("reverse_engineering", "automated_exploration", "unauthorized_extraction")
 STAGES: Tuple[str, ...] = ("candidate", "alert", "enforce")
 BLOCK_REASONS: Tuple[str, ...] = ("flagged", "flagged_server", "require", "pace")
 
