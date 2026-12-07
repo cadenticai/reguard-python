@@ -6,7 +6,7 @@ without running a browser, and check how your app responds.
 
     key = test_key("shop")                       # pass it as key=... or REGUARD_KEY
     cookie = verdict_cookie(key, claims=[claim("unauthorized_extraction", "alert")])
-    assert client.get("/api/items", headers={"cookie": cookie}).status_code == 429
+    assert client.get("/api/items", headers={"cookie": cookie}).status_code == 403
 
 ``sign_webhook(secret, body)`` signs a webhook delivery, to test your handler the same way.
 Never use a test key in production: it only signs verdicts your tests make up.

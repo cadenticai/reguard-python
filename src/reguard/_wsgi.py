@@ -52,6 +52,7 @@ def request_from_environ(environ: Dict[str, Any], native: Any = None) -> Request
         qs = environ.get("QUERY_STRING")
         if qs:
             url += "?" + qs
+    scheme = str(environ.get("wsgi.url_scheme") or "http")
     return Request(
         method=str(environ.get("REQUEST_METHOD") or "GET").upper(),
         url=url,
@@ -59,9 +60,21 @@ def request_from_environ(environ: Dict[str, Any], native: Any = None) -> Request
         order=order,
         http_version=http_version_of(str(environ.get("SERVER_PROTOCOL") or "HTTP/1.1")),
         peer=str(environ.get("REMOTE_ADDR") or ""),
-        scheme=str(environ.get("wsgi.url_scheme") or "http"),
+        scheme=scheme,
         native=environ if native is None else native,
+        server_host=_server_host(environ, scheme),
     )
+
+
+def _server_host(environ: Dict[str, Any], scheme: str) -> Optional[str]:
+    """The host PEP 3333 rebuilds a URL with when there is no Host header: SERVER_NAME, and SERVER_PORT unless it's the scheme's default."""
+    name = environ.get("SERVER_NAME")
+    if not isinstance(name, str) or not name:
+        return None
+    port = environ.get("SERVER_PORT")
+    if not isinstance(port, str) or not port or port == ("443" if scheme == "https" else "80"):
+        return name
+    return f"{name}:{port}"
 
 
 class _CapturingInput:

@@ -158,7 +158,7 @@ class TestStartupChecks:
 
     def test_an_empty_block_dict_turns_blocking_on(self) -> None:
         mw = serve(block={})
-        assert call_wsgi(mw, "GET", "/api/x", {"cookie": flagged()}).status == 429
+        assert call_wsgi(mw, "GET", "/api/x", {"cookie": flagged()}).status == 403
         assert mw.status()["blocking"] == "on"
 
 
@@ -300,7 +300,7 @@ class TestDecisions:
         assert res.status == 200 and res.json() == {"ok": True, "decision": "flagged", "source": "browser"}
         d, req = got[0]
         assert isinstance(d, reguard.Decision) and isinstance(req, dict)  # on_block(decision, environ)
-        assert (d.reason, d.dry_run, d.status, d.retry_after, d.path, d.client_ip, d.pace) == ("flagged", True, 429, 120, "/api/items", "203.0.113.9", None)
+        assert (d.reason, d.dry_run, d.status, d.retry_after, d.path, d.client_ip, d.pace) == ("flagged", True, 403, 120, "/api/items", "203.0.113.9", None)
         assert d.claims == (reguard.Claim(**CLAIM),) and d.verdict is not None and d.verdict.sid == SID
         assert res.extra["reguard.decision"] is d and reguard.decision(res.extra) is d
         assert wait_until(lambda: any(e.get("decision") for e in events(transport)))  # a decision is sent at once
@@ -312,7 +312,7 @@ class TestDecisions:
     def test_dry_run_per_reason(self) -> None:
         mw = serve(block={"require": ["/api/*"], "dry_run": ["require"]})
         assert call_wsgi(mw, "GET", "/api/items").json()["decision"] == "require"
-        assert call_wsgi(mw, "GET", "/api/items", {"cookie": flagged()}).status == 429
+        assert call_wsgi(mw, "GET", "/api/items", {"cookie": flagged()}).status == 403
         assert mw.status()["blocking"] == "partial dry run"
         assert call_wsgi(mw, "GET", "/static/x.js.map").status == 404  # something is enforced: maps denied
 
@@ -339,9 +339,9 @@ class TestDecisions:
         mw = serve(block={"allow": ["/webhooks/*"], "allow_if": internal})
         cookie = flagged()
         assert call_wsgi(mw, "GET", "/webhooks/stripe", {"cookie": cookie}).status == 200
-        assert call_wsgi(mw, "GET", "/webhooks/..%2Fapi/x", {"cookie": cookie}).status == 429
+        assert call_wsgi(mw, "GET", "/webhooks/..%2Fapi/x", {"cookie": cookie}).status == 403
         assert call_wsgi(mw, "GET", "/api/x", {"cookie": cookie, "x-internal": "yes"}).status == 200
-        assert call_wsgi(mw, "GET", "/api/x", {"cookie": cookie}).status == 429
+        assert call_wsgi(mw, "GET", "/api/x", {"cookie": cookie}).status == 403
         assert isinstance(seen[0], dict)
 
     def test_allow_if_must_say_true(self) -> None:
@@ -351,10 +351,10 @@ class TestDecisions:
             raise RuntimeError("bad hook")
 
         cookie = flagged()
-        assert call_wsgi(serve(block={"allow_if": lambda e: "yes"}), "GET", "/api/x", {"cookie": cookie}).status == 429  # truthy is not True
+        assert call_wsgi(serve(block={"allow_if": lambda e: "yes"}), "GET", "/api/x", {"cookie": cookie}).status == 403  # truthy is not True
         mw = serve(block={"allow_if": boom}, logger=logger)
-        assert call_wsgi(mw, "GET", "/api/x", {"cookie": cookie}).status == 429
-        assert call_wsgi(mw, "GET", "/api/x", {"cookie": cookie}).status == 429
+        assert call_wsgi(mw, "GET", "/api/x", {"cookie": cookie}).status == 403
+        assert call_wsgi(mw, "GET", "/api/x", {"cookie": cookie}).status == 403
         assert len([m for m in lines.messages(logging.WARNING) if "block.allow_if threw (bad hook): treated as false" in m]) == 1
 
     def test_respond_your_answer_and_the_default_when_it_raises_or_says_nothing(self) -> None:
@@ -373,7 +373,7 @@ class TestDecisions:
         assert (mine.status, mine.json(), mine.get("x-mine")) == (403, {"blocked": "flagged"}, "1")
         for p in ("/api/throw", "/api/silent", "/api/throw"):
             r = call_wsgi(mw, "GET", p, {"cookie": cookie})
-            assert r.status == 429 and r.json()["code"] == "reguard.blocked" and r.get("retry-after") == "120"
+            assert r.status == 403 and r.json()["code"] == "reguard.blocked" and r.get("retry-after") is None
         assert len([m for m in lines.messages(logging.ERROR) if "block.respond threw (boom)" in m]) == 1
         assert len([m for m in lines.messages(logging.WARNING) if "didn't answer the request" in m]) == 1
 
@@ -392,7 +392,7 @@ class TestDecisions:
             raise RuntimeError("hook")
 
         mw = serve(block={"on_block": boom}, logger=logger)
-        assert call_wsgi(mw, "GET", "/api/a", {"cookie": flagged()}).status == 429
+        assert call_wsgi(mw, "GET", "/api/a", {"cookie": flagged()}).status == 403
         assert any("block.on_block threw: hook" in m for m in lines.messages(logging.WARNING))
 
     def test_default_answers_carry_stable_codes_and_retry_after(self) -> None:
@@ -401,13 +401,16 @@ class TestDecisions:
         assert (r.status, r.get("retry-after"), r.get("cache-control"), r.json()["code"]) == (429, "5", "no-store", "reguard.require")
         assert "Reload the page to continue" in call_wsgi(mw, "GET", "/api/items", {"accept": "text/html"}).text
         flagged_page = call_wsgi(mw, "GET", "/orders", {"cookie": flagged(), "sec-fetch-dest": "document"})
-        assert flagged_page.status == 429 and "Please slow down" in flagged_page.text and "/_s/sdk.js" not in flagged_page.text
+        assert flagged_page.status == 403 and "This visit was blocked" in flagged_page.text and "/_s/sdk.js" not in flagged_page.text
+        assert flagged_page.get("retry-after") is None and flagged_page.get("cache-control") == "no-store"  # a block isn't "come back later"
         assert call_wsgi(mw, "HEAD", "/api/items").body == b""
 
     def test_block_status_applies_to_flagged_only(self) -> None:
-        mw = serve(block={"status": 403, "require": ["/api/*"]})
-        assert call_wsgi(mw, "GET", "/x", {"cookie": flagged()}).status == 403
-        assert call_wsgi(mw, "GET", "/api/x").status == 429
+        mw = serve(block={"status": 503, "require": ["/api/*"]})
+        flagged_answer = call_wsgi(mw, "GET", "/x", {"cookie": flagged()})
+        assert (flagged_answer.status, flagged_answer.get("retry-after")) == (503, "120")  # 503 means "come back later": Retry-After
+        required = call_wsgi(mw, "GET", "/api/x")
+        assert (required.status, required.get("retry-after")) == (429, "5")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -791,7 +794,7 @@ class TestOneDecisionPerRequest:
         mw = serve(transport=transport, block={"dry_run": ["pace"], "pace": {"documents": {"burst": 1, "per_second": 0.001}}, "on_block": lambda d, r: seen.append(d)})
         assert call_wsgi(mw, "GET", "/docs/x", TOOL).status == 200  # uses the one page
         res = call_wsgi(mw, "GET", "/docs/y", {**TOOL, "cookie": flagged()})
-        assert res.status == 429 and res.json()["code"] == "reguard.blocked"
+        assert res.status == 403 and res.json()["code"] == "reguard.blocked"
         assert [(d.reason, d.dry_run) for d in seen] == [("pace", True), ("flagged", False)]
         assert res.extra["reguard.decision"] is seen[0]  # the request keeps the dry run's decision, as in Node
         assert wait_until(lambda: any(e.get("decision", {}).get("reason") == "flagged" for e in events(transport)))

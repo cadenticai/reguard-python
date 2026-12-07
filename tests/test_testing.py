@@ -43,9 +43,9 @@ def test_a_clean_visitor_and_a_flagged_one() -> None:
     cookie = verdict_cookie(key, claims=[claim("unauthorized_extraction", "alert")], sid="sid_mine_0123456789")
     assert call_wsgi(mw, "GET", "/", {"cookie": cookie}).text == "sid_mine_0123456789 review 1"
     blocking = middleware(key, block={"min_stage": "alert"})
-    assert call_wsgi(blocking, "GET", "/api/x", {"cookie": cookie}).status == 429
+    assert call_wsgi(blocking, "GET", "/api/x", {"cookie": cookie}).status == 403
     assert call_wsgi(blocking, "GET", "/api/x", {"cookie": verdict_cookie(key, claims=[claim("reverse_engineering", "candidate")])}).status == 200
-    assert call_asgi(reguard.asgi(_asgi, key=key, block=True, transport=FakeTransport(), logger=False, flush_interval=3600), "GET", "/x", {"cookie": cookie}).status == 429
+    assert call_asgi(reguard.asgi(_asgi, key=key, block=True, transport=FakeTransport(), logger=False, flush_interval=3600), "GET", "/x", {"cookie": cookie}).status == 403
 
 
 async def _asgi(scope: Any, receive: Any, send: Any) -> None:

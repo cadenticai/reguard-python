@@ -181,9 +181,12 @@ class TestSync:
     def test_blocking_and_a_dry_run(self) -> None:
         with override_settings(REGUARD=options(block=True)):
             res = client(flagged()).get("/api/items")
-            assert res.status_code == 429 and res.json()["code"] == "reguard.blocked" and res["Retry-After"] == "120"
+            assert res.status_code == 403 and res.json()["code"] == "reguard.blocked" and not res.has_header("Retry-After")
             res = client(flagged()).get("/", headers={"accept": "text/html"})
-            assert res.status_code == 429 and "Please slow down" in res.content.decode() and TAG not in res.content.decode()
+            page = res.content.decode()
+            assert res.status_code == 403 and "This visit was blocked" in page and TAG not in page
+            assert '<p class="host">testserver</p>' in page  # the test Client sends no Host: SERVER_NAME
+            assert res["Content-Security-Policy"].startswith("default-src 'none'; style-src 'sha256-") and res["X-Robots-Tag"] == "noindex"
         with override_settings(REGUARD=options(block={"dry_run": True})):
             res = client(flagged()).get("/api/items")
             assert res.status_code == 200 and res.json()["decision"] == "flagged"
@@ -192,7 +195,7 @@ class TestSync:
         reg = options(block={"allow_if": lambda request: request.user.is_staff})
         with override_settings(MIDDLEWARE=[f"{__name__}.FakeUser", "reguard.django.ReguardMiddleware"], REGUARD=reg):
             assert client(flagged()).get("/api/items", headers={"x-staff": "yes"}).status_code == 200
-            assert client(flagged()).get("/api/items").status_code == 429
+            assert client(flagged()).get("/api/items").status_code == 403
 
     def test_respond_may_return_an_http_response(self) -> None:
         def respond(request: Any, d: reguard.Decision) -> HttpResponse:

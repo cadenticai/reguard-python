@@ -89,6 +89,9 @@ reguard.wsgi(app, key=os.environ.get("REGUARD_KEY"), block={
 ```
 
 `respond(request, decision)` returns `(status, headers, body)` or your framework's response.
+Without it, Reguard answers a flagged visitor with a 403: JSON with a stable `code` for API calls;
+for page loads, a short page naming your site, with the visitor's reference and, if you set
+`contact` (an email address or a link), a way to reach you.
 
 ## Visitors and webhooks
 
@@ -136,7 +139,7 @@ All optional, as keyword arguments (or keys of Django's `settings.REGUARD`). Dur
 | Option | Default | |
 |---|---|---|
 | `key`, `previous_key` | `REGUARD_KEY`, `REGUARD_KEY_PREVIOUS` | Site key; the one you replaced (not needed: a replaced key works for 24 hours) |
-| `block` | `False` | `True`, or a dict: `labels`, `status`, `min_stage`, `dry_run`, `allow`, `allow_if`, `respond`, `on_block`, `require`, `require_max_age`, `require_grace`, `require_grace_requests`, `require_grace_pages`, `require_refresh_requests`, `require_refresh`, `pace` |
+| `block` | `False` | `True`, or a dict: `labels`, `status`, `contact`, `min_stage`, `dry_run`, `allow`, `allow_if`, `respond`, `on_block`, `require`, `require_max_age`, `require_grace`, `require_grace_requests`, `require_grace_pages`, `require_refresh_requests`, `require_refresh`, `pace` |
 | `collect` | | What Reguard receives: `pages` (`"masked"`, `"hashed"`, `"off"`), `addresses` (`"hashed"`, `"off"`), `behavior`, `requests`, `skip` |
 | `client_ip` | `"auto"` | Your proxies: `"socket"`, `{"header": "x-real-ip"}`, `{"hops": 2}`, `{"proxies": ["35.191.0.0/16"]}` or a function |
 | `cookie_domain` | | A parent domain, e.g. `"example.com"`, so verdicts reach your API subdomain |

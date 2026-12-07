@@ -68,7 +68,7 @@ def test_blocking_and_a_dry_run() -> None:
     cookie = verdict_cookie(KEY, claims=[claim("automated_exploration", "enforce")])
     with TestClient(make_app(block=True)) as client:
         res = client.get("/api/items", headers={"cookie": cookie})
-        assert res.status_code == 429 and res.json()["code"] == "reguard.blocked"
+        assert res.status_code == 403 and res.json()["code"] == "reguard.blocked" and "retry-after" not in res.headers
     with TestClient(make_app(block={"dry_run": True})) as client:
         assert client.get("/api/items", headers={"cookie": cookie}).json() == {"sid": "test_session_0123456789", "flagged": True, "decision": "flagged"}
 

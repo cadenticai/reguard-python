@@ -57,7 +57,7 @@ if TYPE_CHECKING:
     from ._asgi import ASGIApp
     from ._wsgi import WSGIApp
 
-__version__ = "0.11.1"
+__version__ = "0.12.0"
 __all__ = [
     "wsgi",
     "asgi",
@@ -105,8 +105,9 @@ def wsgi(app: "WSGIApp", **options: "Unpack[Options]") -> WSGIMiddleware:
 
     - key: your site key (``rgk.…``). Default: the REGUARD_KEY environment variable.
     - block: True blocks a visitor with any claim and paces clients faster than a person; a dict
-      narrows it: labels, status, min_stage, dry_run (True or a list of reasons), allow (paths never
-      blocked), allow_if, respond, on_block, require (routes that need a live Reguard page),
+      narrows it: labels, status (default 403), contact (an email address or a link for the block
+      page), min_stage, dry_run (True or a list of reasons), allow (paths never blocked),
+      allow_if, respond, on_block, require (routes that need a live Reguard page),
       require_max_age (s), require_grace (s), require_grace_requests, require_grace_pages,
       require_refresh_requests, require_refresh (s), pace.
     - collect: what Reguard receives: pages, addresses, behavior, requests, skip.

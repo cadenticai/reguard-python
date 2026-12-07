@@ -3729,6 +3729,39 @@
         "option": "block.requireMaxAgeMs",
         "code": "out_of_range"
       }
+    },
+    {
+      "options": {
+        "block": {
+          "contact": 42
+        }
+      },
+      "error": {
+        "option": "block.contact",
+        "code": "invalid_type"
+      }
+    },
+    {
+      "options": {
+        "block": {
+          "contact": "not-an-address"
+        }
+      },
+      "error": {
+        "option": "block.contact",
+        "code": "invalid_value"
+      }
+    },
+    {
+      "options": {
+        "block": {
+          "contact": "javascript:alert(1)"
+        }
+      },
+      "error": {
+        "option": "block.contact",
+        "code": "invalid_value"
+      }
     }
   ],
   "configValid": [
@@ -3738,6 +3771,8 @@
         "blocking": false,
         "dryRun": [],
         "minStage": null,
+        "status": null,
+        "contact": null,
         "pace": null,
         "cookieDomain": null,
         "clientIp": "auto"
@@ -3751,6 +3786,8 @@
         "blocking": true,
         "dryRun": [],
         "minStage": "candidate",
+        "status": 403,
+        "contact": null,
         "pace": {
           "documents": {
             "burst": 30,
@@ -3789,6 +3826,8 @@
           "require"
         ],
         "minStage": "alert",
+        "status": 403,
+        "contact": null,
         "pace": {
           "documents": {
             "burst": 30,
@@ -3817,6 +3856,8 @@
         "blocking": false,
         "dryRun": [],
         "minStage": null,
+        "status": null,
+        "contact": null,
         "pace": null,
         "cookieDomain": null,
         "clientIp": {
@@ -3832,6 +3873,8 @@
         "blocking": false,
         "dryRun": [],
         "minStage": null,
+        "status": null,
+        "contact": null,
         "pace": null,
         "cookieDomain": "example.com",
         "clientIp": "auto"
@@ -3851,6 +3894,8 @@
         "blocking": true,
         "dryRun": [],
         "minStage": "candidate",
+        "status": 403,
+        "contact": null,
         "pace": {
           "documents": {
             "burst": 30,
@@ -3858,6 +3903,97 @@
           },
           "api": {
             "burst": 100,
+            "perSecond": 5
+          },
+          "notFound": {
+            "burst": 20,
+            "perSecond": 0.5
+          }
+        },
+        "cookieDomain": null,
+        "clientIp": "auto"
+      }
+    },
+    {
+      "options": {
+        "block": {
+          "contact": " help@shop.example "
+        }
+      },
+      "out": {
+        "blocking": true,
+        "dryRun": [],
+        "minStage": "candidate",
+        "status": 403,
+        "contact": "help@shop.example",
+        "pace": {
+          "documents": {
+            "burst": 30,
+            "perSecond": 1
+          },
+          "api": {
+            "burst": 60,
+            "perSecond": 5
+          },
+          "notFound": {
+            "burst": 20,
+            "perSecond": 0.5
+          }
+        },
+        "cookieDomain": null,
+        "clientIp": "auto"
+      }
+    },
+    {
+      "options": {
+        "block": {
+          "contact": "https://shop.example/support",
+          "status": 429
+        }
+      },
+      "out": {
+        "blocking": true,
+        "dryRun": [],
+        "minStage": "candidate",
+        "status": 429,
+        "contact": "https://shop.example/support",
+        "pace": {
+          "documents": {
+            "burst": 30,
+            "perSecond": 1
+          },
+          "api": {
+            "burst": 60,
+            "perSecond": 5
+          },
+          "notFound": {
+            "burst": 20,
+            "perSecond": 0.5
+          }
+        },
+        "cookieDomain": null,
+        "clientIp": "auto"
+      }
+    },
+    {
+      "options": {
+        "block": {
+          "contact": "MAILTO:help@shop.example"
+        }
+      },
+      "out": {
+        "blocking": true,
+        "dryRun": [],
+        "minStage": "candidate",
+        "status": 403,
+        "contact": "help@shop.example",
+        "pace": {
+          "documents": {
+            "burst": 30,
+            "perSecond": 1
+          },
+          "api": {
+            "burst": 60,
             "perSecond": 5
           },
           "notFound": {
@@ -3996,46 +4132,367 @@
     {
       "reason": "flagged",
       "html": true,
+      "ctx": {},
       "out": {
         "contentType": "text/html; charset=utf-8",
-        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Please slow down</title></head><body><h1>Please slow down</h1><p>This browser looks like it is being driven by an automated tool. Try again in a few minutes.</p></body></html>"
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>This visit was blocked</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><h1>This visit was blocked</h1><p>This site doesn’t let automated tools copy it, and this visit looked like one.</p><p class=\"who\">If you’re a person, sorry about that. Let the site’s team know so they can look into it.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "flagged",
+      "html": true,
+      "ctx": {
+        "host": "Shop.Example:8443",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>This visit was blocked</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><p class=\"host\">shop.example:8443</p><h1>This visit was blocked</h1><p>This site doesn’t let automated tools copy it, and this visit looked like one.</p><p class=\"who\">If you’re a person, sorry about that. Send this code to the site’s team so they can look into it.</p><p class=\"ref\">Reference <code>vis_Ab3-_Ab3-_Ab3-_Ab3-_xy</code></p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "flagged",
+      "html": true,
+      "ctx": {
+        "host": "shop.example",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>This visit was blocked</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><p class=\"host\">shop.example</p><h1>This visit was blocked</h1><p>This site doesn’t let automated tools copy it, and this visit looked like one.</p><p class=\"who\">If you’re a person, sorry about that. Send this code to <a href=\"mailto:help@shop.example\">help@shop.example</a> so they can look into it.</p><p class=\"ref\">Reference <code>vis_Ab3-_Ab3-_Ab3-_Ab3-_xy</code></p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "flagged",
+      "html": true,
+      "ctx": {
+        "host": "shop.example",
+        "contact": "https://shop.example/help?a=1&b=2"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>This visit was blocked</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><p class=\"host\">shop.example</p><h1>This visit was blocked</h1><p>This site doesn’t let automated tools copy it, and this visit looked like one.</p><p class=\"who\">If you’re a person, sorry about that. Let <a href=\"https://shop.example/help?a=1&amp;b=2\">the site’s team</a> know so they can look into it.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "flagged",
+      "html": true,
+      "ctx": {
+        "host": "\"><script>alert(1)</script>",
+        "visitor": "vis_short",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>This visit was blocked</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><h1>This visit was blocked</h1><p>This site doesn’t let automated tools copy it, and this visit looked like one.</p><p class=\"who\">If you’re a person, sorry about that. Let <a href=\"mailto:help@shop.example\">help@shop.example</a> know so they can look into it.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
       }
     },
     {
       "reason": "flagged",
       "html": false,
+      "ctx": {},
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"Too many automated requests from this browser. Try again in a few minutes.\",\"code\":\"reguard.blocked\"}"
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\"}"
+      }
+    },
+    {
+      "reason": "flagged",
+      "html": false,
+      "ctx": {
+        "host": "Shop.Example:8443",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\",\"reference\":\"vis_Ab3-_Ab3-_Ab3-_Ab3-_xy\"}"
+      }
+    },
+    {
+      "reason": "flagged",
+      "html": false,
+      "ctx": {
+        "host": "shop.example",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\",\"reference\":\"vis_Ab3-_Ab3-_Ab3-_Ab3-_xy\"}"
+      }
+    },
+    {
+      "reason": "flagged",
+      "html": false,
+      "ctx": {
+        "host": "shop.example",
+        "contact": "https://shop.example/help?a=1&b=2"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\"}"
+      }
+    },
+    {
+      "reason": "flagged",
+      "html": false,
+      "ctx": {
+        "host": "\"><script>alert(1)</script>",
+        "visitor": "vis_short",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\"}"
       }
     },
     {
       "reason": "flagged_server",
       "html": true,
+      "ctx": {},
       "out": {
         "contentType": "text/html; charset=utf-8",
-        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Please slow down</title></head><body><h1>Please slow down</h1><p>This browser looks like it is being driven by an automated tool. Try again in a few minutes.</p></body></html>"
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>This visit was blocked</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><h1>This visit was blocked</h1><p>This site doesn’t let automated tools copy it, and this visit looked like one.</p><p class=\"who\">If you’re a person, sorry about that. Let the site’s team know so they can look into it.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "flagged_server",
+      "html": true,
+      "ctx": {
+        "host": "Shop.Example:8443",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>This visit was blocked</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><p class=\"host\">shop.example:8443</p><h1>This visit was blocked</h1><p>This site doesn’t let automated tools copy it, and this visit looked like one.</p><p class=\"who\">If you’re a person, sorry about that. Send this code to the site’s team so they can look into it.</p><p class=\"ref\">Reference <code>vis_Ab3-_Ab3-_Ab3-_Ab3-_xy</code></p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "flagged_server",
+      "html": true,
+      "ctx": {
+        "host": "shop.example",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>This visit was blocked</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><p class=\"host\">shop.example</p><h1>This visit was blocked</h1><p>This site doesn’t let automated tools copy it, and this visit looked like one.</p><p class=\"who\">If you’re a person, sorry about that. Send this code to <a href=\"mailto:help@shop.example\">help@shop.example</a> so they can look into it.</p><p class=\"ref\">Reference <code>vis_Ab3-_Ab3-_Ab3-_Ab3-_xy</code></p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "flagged_server",
+      "html": true,
+      "ctx": {
+        "host": "shop.example",
+        "contact": "https://shop.example/help?a=1&b=2"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>This visit was blocked</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><p class=\"host\">shop.example</p><h1>This visit was blocked</h1><p>This site doesn’t let automated tools copy it, and this visit looked like one.</p><p class=\"who\">If you’re a person, sorry about that. Let <a href=\"https://shop.example/help?a=1&amp;b=2\">the site’s team</a> know so they can look into it.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "flagged_server",
+      "html": true,
+      "ctx": {
+        "host": "\"><script>alert(1)</script>",
+        "visitor": "vis_short",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>This visit was blocked</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><h1>This visit was blocked</h1><p>This site doesn’t let automated tools copy it, and this visit looked like one.</p><p class=\"who\">If you’re a person, sorry about that. Let <a href=\"mailto:help@shop.example\">help@shop.example</a> know so they can look into it.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
       }
     },
     {
       "reason": "flagged_server",
       "html": false,
+      "ctx": {},
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"Too many automated requests from this browser. Try again in a few minutes.\",\"code\":\"reguard.blocked\"}"
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\"}"
+      }
+    },
+    {
+      "reason": "flagged_server",
+      "html": false,
+      "ctx": {
+        "host": "Shop.Example:8443",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\",\"reference\":\"vis_Ab3-_Ab3-_Ab3-_Ab3-_xy\"}"
+      }
+    },
+    {
+      "reason": "flagged_server",
+      "html": false,
+      "ctx": {
+        "host": "shop.example",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\",\"reference\":\"vis_Ab3-_Ab3-_Ab3-_Ab3-_xy\"}"
+      }
+    },
+    {
+      "reason": "flagged_server",
+      "html": false,
+      "ctx": {
+        "host": "shop.example",
+        "contact": "https://shop.example/help?a=1&b=2"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\"}"
+      }
+    },
+    {
+      "reason": "flagged_server",
+      "html": false,
+      "ctx": {
+        "host": "\"><script>alert(1)</script>",
+        "visitor": "vis_short",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\"}"
       }
     },
     {
       "reason": "require",
       "html": true,
+      "ctx": {},
       "out": {
         "contentType": "text/html; charset=utf-8",
-        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Reload the page to continue</title></head><body><h1>Reload the page to continue</h1><p>This page needs its security check to run. Reload the page; if this keeps happening, allow scripts from this site.</p></body></html>"
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>Reload the page to continue</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><h1>Reload the page to continue</h1><p>This page needs its security check to run. Reload the page; if this keeps happening, allow scripts from this site.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "require",
+      "html": true,
+      "ctx": {
+        "host": "Shop.Example:8443",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>Reload the page to continue</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><p class=\"host\">shop.example:8443</p><h1>Reload the page to continue</h1><p>This page needs its security check to run. Reload the page; if this keeps happening, allow scripts from this site.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "require",
+      "html": true,
+      "ctx": {
+        "host": "shop.example",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>Reload the page to continue</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><p class=\"host\">shop.example</p><h1>Reload the page to continue</h1><p>This page needs its security check to run. Reload the page; if this keeps happening, allow scripts from this site.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "require",
+      "html": true,
+      "ctx": {
+        "host": "shop.example",
+        "contact": "https://shop.example/help?a=1&b=2"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>Reload the page to continue</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><p class=\"host\">shop.example</p><h1>Reload the page to continue</h1><p>This page needs its security check to run. Reload the page; if this keeps happening, allow scripts from this site.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "require",
+      "html": true,
+      "ctx": {
+        "host": "\"><script>alert(1)</script>",
+        "visitor": "vis_short",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>Reload the page to continue</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><h1>Reload the page to continue</h1><p>This page needs its security check to run. Reload the page; if this keeps happening, allow scripts from this site.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
       }
     },
     {
       "reason": "require",
       "html": false,
+      "ctx": {},
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"reguard.require\"}"
+      }
+    },
+    {
+      "reason": "require",
+      "html": false,
+      "ctx": {
+        "host": "Shop.Example:8443",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"reguard.require\"}"
+      }
+    },
+    {
+      "reason": "require",
+      "html": false,
+      "ctx": {
+        "host": "shop.example",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"reguard.require\"}"
+      }
+    },
+    {
+      "reason": "require",
+      "html": false,
+      "ctx": {
+        "host": "shop.example",
+        "contact": "https://shop.example/help?a=1&b=2"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"reguard.require\"}"
+      }
+    },
+    {
+      "reason": "require",
+      "html": false,
+      "ctx": {
+        "host": "\"><script>alert(1)</script>",
+        "visitor": "vis_short",
+        "contact": "help@shop.example"
+      },
       "out": {
         "contentType": "application/json",
         "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"reguard.require\"}"
@@ -4044,18 +4501,163 @@
     {
       "reason": "pace",
       "html": true,
+      "ctx": {},
       "out": {
-        "contentType": "text/plain; charset=utf-8",
-        "body": "Too many requests. Slow down and try again in a moment."
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>Too many requests</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><h1>Too many requests</h1><p>This visit sent too many requests too quickly. Try again in a moment.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "pace",
+      "html": true,
+      "ctx": {
+        "host": "Shop.Example:8443",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>Too many requests</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><p class=\"host\">shop.example:8443</p><h1>Too many requests</h1><p>This visit sent too many requests too quickly. Try again in a moment.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "pace",
+      "html": true,
+      "ctx": {
+        "host": "shop.example",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>Too many requests</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><p class=\"host\">shop.example</p><h1>Too many requests</h1><p>This visit sent too many requests too quickly. Try again in a moment.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "pace",
+      "html": true,
+      "ctx": {
+        "host": "shop.example",
+        "contact": "https://shop.example/help?a=1&b=2"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>Too many requests</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><p class=\"host\">shop.example</p><h1>Too many requests</h1><p>This visit sent too many requests too quickly. Try again in a moment.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      }
+    },
+    {
+      "reason": "pace",
+      "html": true,
+      "ctx": {
+        "host": "\"><script>alert(1)</script>",
+        "visitor": "vis_short",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "text/html; charset=utf-8",
+        "body": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><meta name=\"color-scheme\" content=\"light dark\"><title>Too many requests</title><style>:root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}</style></head><body><main><h1>Too many requests</h1><p>This visit sent too many requests too quickly. Try again in a moment.</p></main></body></html>",
+        "csp": "default-src 'none'; style-src 'sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
       }
     },
     {
       "reason": "pace",
       "html": false,
+      "ctx": {},
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"Too many requests. Slow down and try again in a moment.\",\"code\":\"reguard.pace\"}"
+        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"reguard.pace\"}"
       }
+    },
+    {
+      "reason": "pace",
+      "html": false,
+      "ctx": {
+        "host": "Shop.Example:8443",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"reguard.pace\"}"
+      }
+    },
+    {
+      "reason": "pace",
+      "html": false,
+      "ctx": {
+        "host": "shop.example",
+        "visitor": "vis_Ab3-_Ab3-_Ab3-_Ab3-_xy",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"reguard.pace\"}"
+      }
+    },
+    {
+      "reason": "pace",
+      "html": false,
+      "ctx": {
+        "host": "shop.example",
+        "contact": "https://shop.example/help?a=1&b=2"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"reguard.pace\"}"
+      }
+    },
+    {
+      "reason": "pace",
+      "html": false,
+      "ctx": {
+        "host": "\"><script>alert(1)</script>",
+        "visitor": "vis_short",
+        "contact": "help@shop.example"
+      },
+      "out": {
+        "contentType": "application/json",
+        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"reguard.pace\"}"
+      }
+    }
+  ],
+  "answerHost": [
+    {
+      "headers": {
+        "host": "shop.example"
+      },
+      "out": "shop.example"
+    },
+    {
+      "headers": {
+        "host": "10.0.0.5:3000",
+        "x-forwarded-host": "shop.example, cdn.internal"
+      },
+      "out": "shop.example"
+    },
+    {
+      "headers": {
+        "host": "shop.example",
+        "x-forwarded-host": "<bad>"
+      },
+      "out": "shop.example"
+    },
+    {
+      "headers": {
+        "host": "SHOP.example:443"
+      },
+      "out": "shop.example:443"
+    },
+    {
+      "headers": {},
+      "out": null
+    },
+    {
+      "headers": {
+        "host": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"
+      },
+      "out": null
     }
   ],
   "cspNonce": [
@@ -4649,7 +5251,7 @@
           "set-cookie": [
             "_s=newsid; Path=/; HttpOnly"
           ],
-          "date": "Mon, 07 Dec 2026 17:25:41 GMT",
+          "date": "Mon, 07 Dec 2026 21:05:42 GMT",
           "connection": "keep-alive",
           "keep-alive": "timeout=5",
           "transfer-encoding": "chunked"
@@ -4767,7 +5369,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796664341312,
+              "at": 1796677542219,
               "method": "GET",
               "url": "/products/:n?ref=&utm_source=",
               "item": "EQSQYOIX3UDCQOXe",
@@ -4803,7 +5405,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796664341312,
+              "at": 1796677542220,
               "method": "GET",
               "url": "/api/items?page=&q=&cb=",
               "item": "bb5M4uAcUsxex9_w",
@@ -4857,7 +5459,7 @@
               "internal": true
             },
             {
-              "at": 1796664341313,
+              "at": 1796677542220,
               "method": "GET",
               "url": "/.env",
               "item": "GRD3wb1mRPtrqk1L",
@@ -4896,7 +5498,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796664341313,
+              "at": 1796677542222,
               "method": "GET",
               "url": "",
               "item": "EQSQYOIX3UDCQOXe",
@@ -4935,7 +5537,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796664341313,
+              "at": 1796677542222,
               "method": "GET",
               "url": "",
               "item": "bb5M4uAcUsxex9_w",
@@ -4992,7 +5594,7 @@
               "internal": true
             },
             {
-              "at": 1796664341314,
+              "at": 1796677542222,
               "method": "GET",
               "url": "",
               "item": "GRD3wb1mRPtrqk1L",
@@ -5035,7 +5637,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796664341314,
+              "at": 1796677542223,
               "method": "GET",
               "url": "",
               "traits": {
@@ -5073,7 +5675,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796664341314,
+              "at": 1796677542223,
               "method": "GET",
               "url": "",
               "traits": {
@@ -5199,16 +5801,16 @@
         ],
         "expect": [
           {
-            "status": 429,
+            "status": 403,
             "appRan": false,
-            "retryAfter": "120",
+            "retryAfter": null,
             "code": "reguard.blocked",
             "decision": null
           },
           {
-            "status": 429,
+            "status": 403,
             "appRan": false,
-            "retryAfter": "120",
+            "retryAfter": null,
             "code": null,
             "decision": null
           }
@@ -5255,9 +5857,9 @@
             "decision": null
           },
           {
-            "status": 429,
+            "status": 403,
             "appRan": false,
-            "retryAfter": "120",
+            "retryAfter": null,
             "code": "reguard.blocked",
             "decision": null
           }
@@ -5621,9 +6223,9 @@
             "decision": null
           },
           {
-            "status": 429,
+            "status": 403,
             "appRan": false,
-            "retryAfter": "120",
+            "retryAfter": null,
             "code": "reguard.blocked",
             "decision": null
           }
@@ -5718,9 +6320,9 @@
             "decision": null
           },
           {
-            "status": 429,
+            "status": 403,
             "appRan": false,
-            "retryAfter": "120",
+            "retryAfter": null,
             "code": "reguard.blocked",
             "decision": null
           },
@@ -5894,9 +6496,9 @@
             "decision": null
           },
           {
-            "status": 429,
+            "status": 403,
             "appRan": false,
-            "retryAfter": "120",
+            "retryAfter": null,
             "code": "reguard.blocked",
             "decision": null
           }

@@ -292,8 +292,9 @@ class Verdict:
 class Decision:
     """
     Why Reguard answered for the app (or, in a dry run, would have). ``status`` and ``retry_after``
-    are what it answers (or would answer) with; ``path`` is the decoded request path and ``client_ip``
-    the visitor's address as resolved (see ``client_ip``).
+    are what it answers (or would answer) with (a Retry-After header goes only with 429 or 503);
+    ``path`` is the decoded request path and ``client_ip`` the visitor's address as resolved (see
+    ``client_ip``).
     """
 
     reason: Reason
@@ -361,33 +362,112 @@ def looks_current(site: str, cookie_header: Optional[str], now: Optional[float] 
 # ---------------------------------------------------------------------------------------------
 
 
-def _page(title: str, text: str) -> str:
-    return (
-        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{title}</title></head><body><h1>{title}</h1><p>{text}</p></body></html>"
-    )
-
-
-BLOCK_HTML = _page("Please slow down", "This browser looks like it is being driven by an automated tool. Try again in a few minutes.")
-REQUIRE_HTML = _page("Reload the page to continue", "This page needs its security check to run. Reload the page; if this keeps happening, allow scripts from this site.")
-PACE_TEXT = "Too many requests. Slow down and try again in a moment."
 ANSWER_CODES: Dict[str, str] = {"flagged": "reguard.blocked", "flagged_server": "reguard.blocked", "require": "reguard.require", "pace": "reguard.pace"}
 RETRY_AFTER: Dict[str, int] = {"flagged": 120, "flagged_server": 120, "require": 5, "pace": 2}
+
+
+def sends_retry_after(status: int) -> bool:
+    """Retry-After only goes with a status that means "come back later" (429, 503); a block (403) has none."""
+    return status in (429, 503)
+
+
+class AnswerContext(TypedDict, total=False):
+    """What the default answer can say beyond the reason. Everything is optional; anything unusable is left out."""
+
+    host: Optional[str]
+    """The host the visitor asked for (the request's Host), shown at the top of the page."""
+    visitor: Optional[str]
+    """The visitor's id, from the verdict: the reference a person sends the site's team, who find it in the dashboard."""
+    contact: Optional[str]
+    """block.contact: an email address or an http(s) link for a person blocked by mistake."""
+
+
+class DefaultAnswer(NamedTuple):
+    """The default answer: its content type and body, and for a page its own Content-Security-Policy."""
+
+    content_type: str
+    body: str
+    csp: Optional[str] = None
+
+
+# The page's one style block. Its Content-Security-Policy allows exactly this block (by hash) and
+# nothing else, so the page looks the same under any site's CSP, and it reads fine unstyled.
+PAGE_STYLE = ':root{--bg:#fff;--ink:#0d1117;--mute:#59616e;--line:#e6e9ee;--chip:#f4f6f8}@media (prefers-color-scheme:dark){:root{--bg:#0c0e12;--ink:#eef1f5;--mute:#9aa3b0;--line:#262b33;--chip:#161a20}}*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 22px;color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}main{width:100%;max-width:31rem}.host{margin:0 0 22px;font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}h1{margin:0;font-size:clamp(1.625rem,4.5vw,2rem);line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}p{margin:12px 0 0;color:var(--mute)}a{color:var(--ink);text-underline-offset:3px}.who{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}.ref{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:14px}code{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}'
+PAGE_STYLE_HASH = "sha256-KXSD6mQMlLNT78WrakDZX9T0ELyRDSMDBeoItZ4WqkU="
+"""sha256 of PAGE_STYLE, base64 (a test recomputes it)."""
+PAGE_CSP = f"default-src 'none'; style-src '{PAGE_STYLE_HASH}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+_SHOWN_HOST = re.compile(r"[A-Za-z0-9.-]+(?::[0-9]{1,5})?")
+_HTTP_LINK = re.compile(r"https?://", re.I | re.ASCII)
+
+
+def escape_html(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("'", "&#39;")
+
+
+def _host_of(h: Any) -> Optional[str]:
+    """A Host header worth showing: a plain host name, maybe with a port. Anything else is left out."""
+    return h.lower() if isinstance(h, str) and len(h) <= 253 and _SHOWN_HOST.fullmatch(h) else None
+
+
+def answer_host(get: Callable[[str], Optional[str]]) -> Optional[str]:
+    """The host a visitor asked for: the first X-Forwarded-Host when a proxy set a usable one, else Host."""
+    forwarded = get("x-forwarded-host")
+    return (_host_of(js_trim(forwarded.split(",")[0])) if forwarded is not None else None) or _host_of(get("host"))
+
+
+def _contact_link(c: str) -> str:
+    """block.contact as a link: an http(s) address reads "the site’s team", an email address reads as itself."""
+    if _HTTP_LINK.match(c):
+        return f'<a href="{escape_html(c)}">the site’s team</a>'
+    return f'<a href="mailto:{escape_html(c)}">{escape_html(c)}</a>'
+
+
+_PAGES: Dict[str, Tuple[str, str]] = {
+    "flagged": ("This visit was blocked", "This site doesn’t let automated tools copy it, and this visit looked like one."),
+    "flagged_server": ("This visit was blocked", "This site doesn’t let automated tools copy it, and this visit looked like one."),
+    "require": ("Reload the page to continue", "This page needs its security check to run. Reload the page; if this keeps happening, allow scripts from this site."),
+    "pace": ("Too many requests", "This visit sent too many requests too quickly. Try again in a moment."),
+}
 _MESSAGES: Dict[str, str] = {
-    "flagged": "Too many automated requests from this browser. Try again in a few minutes.",
-    "flagged_server": "Too many automated requests from this browser. Try again in a few minutes.",
+    "flagged": "This visit was blocked. This site doesn't let automated tools copy it.",
+    "flagged_server": "This visit was blocked. This site doesn't let automated tools copy it.",
     "require": "This request needs the page's security check. Reload the page and try again.",
-    "pace": PACE_TEXT,
+    "pace": "Too many requests. Try again in a moment.",
 }
 
 
-def default_answer(reason: str, wants_html: bool) -> Tuple[str, str]:
-    """The default answer's content type and body: an HTML page for page loads, JSON with a stable ``code`` otherwise."""
-    if wants_html:
-        if reason == "pace":
-            return "text/plain; charset=utf-8", PACE_TEXT
-        return "text/html; charset=utf-8", REQUIRE_HTML if reason == "require" else BLOCK_HTML
-    return "application/json", json.dumps({"error": _MESSAGES[reason], "code": ANSWER_CODES[reason]}, separators=(",", ":"), ensure_ascii=False)
+def default_answer(reason: str, wants_html: bool, ctx: Optional[AnswerContext] = None) -> DefaultAnswer:
+    """
+    The default answer for a decision: a short page for page loads, JSON with a stable ``code``
+    otherwise. It speaks for the site (its host, never Reguard's name), and a blocked visitor gets
+    a reference (the visitor id) to send the site's team, who look it up and can unblock it.
+    """
+    c: Mapping[str, Any] = ctx or {}
+    blocked = reason in ("flagged", "flagged_server")
+    visitor = c.get("visitor") if blocked and is_visitor_id(c.get("visitor")) else None
+    if not wants_html:
+        data = {"error": _MESSAGES[reason], "code": ANSWER_CODES[reason]}
+        if visitor:
+            data["reference"] = visitor
+        return DefaultAnswer("application/json", json.dumps(data, separators=(",", ":"), ensure_ascii=False))
+    title, text = _PAGES[reason]
+    host = _host_of(c.get("host"))
+    who = ""
+    if blocked:
+        contact = c.get("contact")
+        to = _contact_link(contact) if contact else "the site’s team"
+        if visitor:
+            who = f'<p class="who">If you’re a person, sorry about that. Send this code to {to} so they can look into it.</p><p class="ref">Reference <code>{visitor}</code></p>'
+        else:
+            who = f'<p class="who">If you’re a person, sorry about that. Let {to} know so they can look into it.</p>'
+    shown = f'<p class="host">{escape_html(host)}</p>' if host else ""
+    body = (
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        '<meta name="robots" content="noindex"><meta name="color-scheme" content="light dark">'
+        f"<title>{title}</title><style>{PAGE_STYLE}</style></head><body><main>{shown}<h1>{title}</h1><p>{text}</p>{who}</main></body></html>"
+    )
+    return DefaultAnswer("text/html; charset=utf-8", body, PAGE_CSP)
 
 
 def _header_pairs(h: Any) -> Optional[List[Tuple[str, str]]]:
@@ -518,9 +598,20 @@ def fresh_seconds(cfg: Optional[BlockConfig]) -> Optional[int]:
 class Request:
     """A request as the engine sees it, whatever the server interface. ``native`` is what hooks receive."""
 
-    __slots__ = ("method", "url", "path", "headers", "order", "http_version", "peer", "scheme", "native", "address", "_secure")
+    __slots__ = ("method", "url", "path", "headers", "order", "http_version", "peer", "scheme", "native", "server_host", "address", "_secure")
 
-    def __init__(self, method: str, url: str, headers: Dict[str, str], order: List[str], http_version: str, peer: str, scheme: str, native: Any = None) -> None:
+    def __init__(
+        self,
+        method: str,
+        url: str,
+        headers: Dict[str, str],
+        order: List[str],
+        http_version: str,
+        peer: str,
+        scheme: str,
+        native: Any = None,
+        server_host: Optional[str] = None,
+    ) -> None:
         self.method = method
         self.url = url or "/"  # the request target as sent: summaries keep it
         self.path: CanonicalPath = canonical_path(self.url)
@@ -530,6 +621,9 @@ class Request:
         self.peer = peer
         self.scheme = scheme
         self.native = native
+        # WSGI: the host the server names a request by when it has no Host header (SERVER_NAME and a
+        # port, as PEP 3333 rebuilds the URL). Only the default answer shows it; never a header.
+        self.server_host = server_host
         self.address: Optional[ResolvedAddress] = None  # resolved once, by the engine
         self._secure: Any = ...
 
@@ -1379,9 +1473,28 @@ class Engine:
             self.log.info(f"dry run: would have answered {n} request{'' if n == 1 else 's'} in the last minute ({parts})")
 
     def default_answer(self, req: Request, d: Decision) -> Answer:
-        """Reguard's default answer for a decision: the status, Retry-After, and an HTML page or JSON with a stable code."""
-        ct, body = default_answer(d.reason, wants_page(req.header))
-        return d.status, [("retry-after", str(d.retry_after)), ("cache-control", "no-store"), ("content-type", ct)], body.encode("utf-8")
+        """
+        Reguard's default answer for a decision: the status, a short page for page loads or JSON with a
+        stable code, and a Retry-After when the status is 429 or 503. A blocked visitor's page names
+        your site, shows the visitor id as a reference and offers block.contact.
+        """
+        def get(name: str) -> Optional[str]:
+            # A request without a Host header (WSGI): the server's name for it, as PEP 3333 rebuilds the URL.
+            return req.header(name) or (req.server_host if name == "host" else None)
+
+        ctx: AnswerContext = {
+            "host": answer_host(get),
+            "visitor": d.verdict.visitor if d.verdict is not None else None,
+            "contact": self.block.contact if self.block is not None else None,
+        }
+        a = default_answer(d.reason, wants_page(req.header), ctx)
+        headers: List[Tuple[str, str]] = []
+        if sends_retry_after(d.status):
+            headers.append(("retry-after", str(d.retry_after)))
+        headers += [("cache-control", "no-store"), ("content-type", a.content_type)]
+        if a.csp:
+            headers += [("content-security-policy", a.csp), ("x-robots-tag", "noindex")]
+        return d.status, headers, a.body.encode("utf-8")
 
     def call_respond(self, req: Request, d: Decision) -> Any:
         """block.respond's own result (may be awaitable), or a marker when it raised (logged once)."""

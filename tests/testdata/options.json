@@ -54,7 +54,13 @@
       "node": "block.status",
       "python": "block.status",
       "go": "Block.Status",
-      "notes": "int 400-599, default 429"
+      "notes": "int 400-599, default 403 (0.12; was 429)"
+    },
+    {
+      "node": "block.contact",
+      "python": "block.contact",
+      "go": "Block.Contact",
+      "notes": "string: an email address or an http(s) link, at most 300 characters (trimmed); offered on the default block page (0.12)"
     },
     {
       "node": "block.minStage",

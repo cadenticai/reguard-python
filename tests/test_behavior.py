@@ -103,7 +103,7 @@ QUIET = {"requests": False}  # no summaries
 def test_site_and_exports() -> None:
     assert reguard.wsgi(lambda e, s: [], key=KEY, collect=QUIET).site == "shop"
     assert reguard.asgi(lambda *a: None, key=KEY, collect=QUIET).site == "shop"
-    assert reguard.__version__ == "0.11.1"
+    assert reguard.__version__ == "0.12.0"
 
 
 class TestServingReguard:
@@ -295,14 +295,16 @@ class TestVerdicts:
 
 
 class TestBlocking:
-    def test_429_json_for_api_page_for_documents(self, collector: StandInCollector, opened: List[Any]) -> None:
+    def test_403_json_for_api_page_for_documents(self, collector: StandInCollector, opened: List[Any]) -> None:
         mw = make(routes, collector, opened, block=True)
         cookie = flagged_cookie()
         api = call_wsgi(mw, "GET", "/api/answers", {"cookie": cookie, "accept": "application/json"})
-        assert api.status == 429 and api.get("retry-after") == "120" and "error" in api.json()
+        assert api.status == 403 and api.get("retry-after") is None and "error" in api.json()
         doc = call_wsgi(mw, "GET", "/", {"cookie": cookie, "accept": "text/html,application/xhtml+xml", "sec-fetch-dest": "document"})
-        assert doc.status == 429 and "text/html" in doc.get("content-type")
-        assert "Please slow down" in doc.text and "page" not in doc.text.split("<body>")[1][:20] and "/_s/sdk.js" not in doc.text
+        assert doc.status == 403 and "text/html" in doc.get("content-type")
+        assert "style-src 'sha256-" in doc.get("content-security-policy")
+        assert "This visit was blocked" in doc.text and "Reguard" not in doc.text  # it speaks for the site, never for us
+        assert "<body>page" not in doc.text and "/_s/sdk.js" not in doc.text  # not the app's page; doesn't restart the script
         assert call_wsgi(mw, "GET", "/").status == 200
 
     def test_never_reguard_paths_labels_and_status(self, collector: StandInCollector, opened: List[Any]) -> None:
@@ -318,7 +320,7 @@ class TestBlocking:
             await send({"type": "http.response.body", "body": b"{}"})
 
         res = call_asgi(make(app, collector, opened, "asgi", block=True), "GET", "/api/x", {"cookie": flagged_cookie()})
-        assert res.status == 429 and res.get("retry-after") == "120"
+        assert res.status == 403 and res.get("retry-after") is None
 
 
 class TestBlockingWithoutTheBrowser:
@@ -333,8 +335,8 @@ class TestBlockingWithoutTheBrowser:
         assert call_wsgi(mw, "GET", "/api/items", {**come, "cookie": f"_s={sid}"}).status == 200  # reported, not yet flagged
         mw.flush()
         assert collector.batches()
-        assert call_wsgi(mw, "GET", "/api/items", {**come, "cookie": f"_s={sid}"}).status == 429
-        assert call_wsgi(mw, "GET", "/api/items", come).status == 429  # the same visitor without any cookie
+        assert call_wsgi(mw, "GET", "/api/items", {**come, "cookie": f"_s={sid}"}).status == 403
+        assert call_wsgi(mw, "GET", "/api/items", come).status == 403  # the same visitor without any cookie
         assert call_wsgi(mw, "GET", "/api/items").status == 200  # your own server (loopback) is never flagged by address
         assert call_wsgi(mw, "GET", "/_s/sdk.js").status == 200  # never /_s/*
         # Someone else behind the same address, with a live clean session of their own: not blocked.
@@ -543,7 +545,7 @@ class TestCollect:
         for p in ("/account", "/account/settings", "/billing"):
             assert "/_s/sdk.js" not in call_wsgi(mw, "GET", p, self.SESSION).text
         assert "/_s/sdk.js" in call_wsgi(mw, "GET", "/billing/history").text
-        assert call_wsgi(mw, "GET", "/account/settings", {"cookie": flagged_cookie()}).status == 429
+        assert call_wsgi(mw, "GET", "/account/settings", {"cookie": flagged_cookie()}).status == 403
         mw.flush()
         events = [e for s in collector.batches() for e in json.loads(s.body)["events"]]
         assert sorted(e["url"] for e in events) == ["/billing/history", "/shop"]
@@ -599,7 +601,7 @@ class TestPace:
         mw = make(routes, collector, opened, block={"pace": {"documents": {"burst": 3, "per_second": 0.001}}})
         assert [call_wsgi(mw, "GET", f"/docs/page-{i}", self.tool).status for i in range(5)] == [200, 200, 200, 429, 429]
         paced = call_wsgi(mw, "GET", "/docs/page-9", self.tool)
-        assert paced.get("retry-after") == "2" and "Slow down" in paced.json()["error"] and paced.json()["code"] == "reguard.pace"
+        assert paced.get("retry-after") == "2" and "Too many requests" in paced.json()["error"] and paced.json()["code"] == "reguard.pace"
         # JSON at a page-like path is not a page: it never uses up the burst.
         api_like = {"x-forwarded-for": "198.51.100.78"}
         for i in range(6):

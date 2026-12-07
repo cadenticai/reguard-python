@@ -16,7 +16,7 @@ import reguard
 import reguard.testing
 from reguard import _shared as s
 from reguard._config import ConfigError, check_options
-from reguard._engine import TagSettings, Verdict, browser_headers, csp_nonce, default_answer, render_script_tag
+from reguard._engine import TagSettings, Verdict, answer_host, browser_headers, csp_nonce, default_answer, render_script_tag
 from reguard._shared import CollectSettings as Settings
 from helpers import FakeTransport, call_asgi, call_wsgi
 
@@ -324,6 +324,8 @@ def test_config_valid(case: Dict[str, Any]) -> None:
         "blocking": b is not None,
         "dryRun": sorted(b.dry_run) if b is not None else [],
         "minStage": b.min_stage if b is not None else None,
+        "status": b.status if b is not None else None,
+        "contact": b.contact if b is not None else None,
         "pace": pace,
         "cookieDomain": o.cookie_domain,
         "clientIp": "custom" if callable(o.client_ip) else o.client_ip,
@@ -339,10 +341,19 @@ def test_flagged(case: Dict[str, Any]) -> None:
 
 
 @covers("answers")
-@pytest.mark.parametrize("case", V["answers"], ids=[f"{c['reason']} html={c['html']}" for c in V["answers"]])
+@pytest.mark.parametrize("case", V["answers"], ids=[f"{c['reason']} html={c['html']} {json.dumps(c['ctx'])}"[:90] for c in V["answers"]])
 def test_answers(case: Dict[str, Any]) -> None:
-    content_type, body = default_answer(case["reason"], case["html"])
-    assert {"contentType": content_type, "body": body} == case["out"]
+    a = default_answer(case["reason"], case["html"], case["ctx"])
+    got = {"contentType": a.content_type, "body": a.body}
+    if a.csp is not None:  # pages only
+        got["csp"] = a.csp
+    assert got == case["out"]
+
+
+@covers("answerHost")
+@pytest.mark.parametrize("case", V["answerHost"], ids=[json.dumps(c["headers"])[:60] for c in V["answerHost"]])
+def test_answer_host(case: Dict[str, Any]) -> None:
+    assert answer_host(case["headers"].get) == case["out"]
 
 
 @covers("cspNonce")

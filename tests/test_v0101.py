@@ -113,9 +113,9 @@ class TestClaimsAboutAnAddress:
         # A scanner on the address: reported at once (a tool's request), and the reply flags the address.
         assert call(mw, "GET", "/pricing", frm(CURL)).status == 200
         assert wait_until(lambda: bool(mw.engine._pushed))
-        assert call(mw, "GET", "/pricing", frm(CURL)).status == 429
+        assert call(mw, "GET", "/pricing", frm(CURL)).status == 403
         assert call(mw, "GET", "/pricing", frm(PERSON)).status == 200  # a person behind the same office address
-        assert call(mw, "GET", "/pricing", frm({"sec-fetch-dest": "document"})).status == 429  # one added header isn't a browser
+        assert call(mw, "GET", "/pricing", frm({"sec-fetch-dest": "document"})).status == 403  # one added header isn't a browser
         headless = {**PERSON, "user-agent": CHROME.replace("Chrome/", "HeadlessChrome/")}
         assert call(mw, "GET", "/pricing", frm(headless)).status == 200  # runs the page, earns its own verdict
 
@@ -125,7 +125,7 @@ class TestClaimsAboutAnAddress:
         mw = serve(transport=transport, block=True)
         call_wsgi(mw, "GET", "/api/items", {"cookie": f"_s={sid}", **CURL})
         assert wait_until(lambda: bool(mw.engine._pushed))
-        assert call_wsgi(mw, "GET", "/api/items", {"cookie": f"_s={sid}", **PERSON}).status == 429
+        assert call_wsgi(mw, "GET", "/api/items", {"cookie": f"_s={sid}", **PERSON}).status == 403
 
 
 # ---------------------------------------------------------------------------------------------
@@ -157,7 +157,7 @@ class TestIPv6:
         call = caller(flavor)
         call(mw, "GET", "/api/x", {"x-forwarded-for": "2001:db8:1:2::1", **CURL})
         assert wait_until(lambda: bool(mw.engine._pushed))
-        assert call(mw, "GET", "/api/x", {"x-forwarded-for": "2001:db8:1:2::abcd", **CURL}).status == 429
+        assert call(mw, "GET", "/api/x", {"x-forwarded-for": "2001:db8:1:2::abcd", **CURL}).status == 403
         assert call(mw, "GET", "/api/x", {"x-forwarded-for": "2001:db8:1:9::1", **CURL}).status == 200
 
     def test_the_s_visitor_header_and_summaries(self) -> None:

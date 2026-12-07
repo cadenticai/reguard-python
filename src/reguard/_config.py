@@ -99,7 +99,12 @@ class BlockOptions(TypedDict, total=False):
     labels: List[Label]
     """Only claims with these labels block (default: any label)."""
     status: int
-    """Status for flagged visitors (400-599, default 429). Pace and require answers are always 429."""
+    """Status for flagged visitors (400-599, default 403). Pace and require answers are always 429."""
+    contact: str
+    """
+    Where a person blocked by mistake can reach your team: an email address or an http(s) link (at
+    most 300 characters). The default block page offers it next to the visitor's reference.
+    """
     min_stage: Stage
     """Least stage that blocks (default "candidate": rules still on trial count too)."""
     dry_run: Union[bool, List[Reason]]
@@ -210,7 +215,7 @@ OPTION_KEYS: Tuple[str, ...] = (
     "cookie_domain", "debug", "logger", "timeout", "transport", "on_error", "flush_interval",
 )  # fmt: skip
 BLOCK_KEYS: Tuple[str, ...] = (
-    "labels", "status", "min_stage", "dry_run", "allow", "allow_if", "respond", "on_block", "require", "require_max_age", "require_grace",
+    "labels", "status", "contact", "min_stage", "dry_run", "allow", "allow_if", "respond", "on_block", "require", "require_max_age", "require_grace",
     "require_grace_requests", "require_grace_pages", "require_refresh_requests", "require_refresh", "pace",
 )  # fmt: skip
 MOVED_OPTIONS: Dict[str, str] = {"forward": 'use collect={"requests": False} to stop request summaries'}
@@ -427,12 +432,13 @@ class BlockConfig:
     """``block`` as the engine uses it (durations in milliseconds, like Node)."""
 
     __slots__ = (
-        "labels", "status", "min_stage", "dry_run", "allow", "require", "max_age_ms", "grace_ms", "grace_requests", "grace_pages",
+        "labels", "status", "contact", "min_stage", "dry_run", "allow", "require", "max_age_ms", "grace_ms", "grace_requests", "grace_pages",
         "refresh_requests", "refresh_ms", "pace", "allow_if", "respond", "on_block",
     )  # fmt: skip
 
     labels: Optional[List[str]]
     status: int
+    contact: Optional[str]
     min_stage: str
     dry_run: FrozenSet[str]
     allow: List[str]
@@ -462,6 +468,31 @@ def _check_rate(v: Any, option: str, base: Rate) -> Rate:
 
 def _or(v: Any, default: Any) -> Any:
     return default if v is None else v
+
+
+# JavaScript's /…/ patterns from config.ts: its \s (_JS_WS), and only ASCII letters fold under /i.
+_CONTACT_EMAIL = re.compile("[^" + _JS_WS + "@<>\"'()]+@[^" + _JS_WS + "@<>\"'()]+\\.[^" + _JS_WS + "@<>\"'()]+")
+_CONTACT_LINK = re.compile("https?://[^" + _JS_WS + "<>\"']+", re.I | re.ASCII)
+MAX_CONTACT = 300
+
+
+_MAILTO = re.compile(r"[Mm][Aa][Ii][Ll][Tt][Oo]:")
+
+
+def _check_contact(v: Any, option: str) -> Optional[str]:
+    """block.contact: an email address or an http(s) link, trimmed, at most 300 characters (UTF-16 units, as in Node)."""
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        _fail(option, "invalid_type", f"must be an email address or a link (got {_show(v)})")
+    s = js_trim(v)
+    # A leading "mailto:" (ASCII, any case, as JavaScript's /i folds it) is dropped, never doubled.
+    if _MAILTO.match(s):
+        s = s[7:]
+    units = len(s) + sum(1 for ch in s if ord(ch) > 0xFFFF)
+    if units > MAX_CONTACT or not (_CONTACT_EMAIL.fullmatch(s) or _CONTACT_LINK.fullmatch(s)):
+        _fail(option, "invalid_value", f"must be an email address or an http(s) link (got {_show(v)})")
+    return s
 
 
 def _check_block(v: Any, option: str = "block") -> Optional[BlockConfig]:
@@ -506,7 +537,8 @@ def _check_block(v: Any, option: str = "block") -> Optional[BlockConfig]:
         )
     cfg = BlockConfig()
     cfg.labels = labels
-    cfg.status = int(_or(_check_number(b.get("status"), f"{option}.status", 400, 599), 429))
+    cfg.status = int(_or(_check_number(b.get("status"), f"{option}.status", 400, 599), 403))
+    cfg.contact = _check_contact(b.get("contact"), f"{option}.contact")
     cfg.min_stage = _or(_check_one_of(b.get("min_stage"), f"{option}.min_stage", STAGES), "candidate")
     cfg.dry_run = dry
     cfg.allow = _or(_check_paths(b.get("allow"), f"{option}.allow"), [])
