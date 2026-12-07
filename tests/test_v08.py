@@ -604,7 +604,7 @@ class TestKeysStatusAndLogs:
         mw = serve(logger=logger, collect={"requests": False})
         for i in range(25):
             call_wsgi(mw, "GET", "/", {"cookie": clean("rotated-away-secret", sid=f"s{i:023d}")})
-        assert len([m for m in lines.messages(logging.ERROR) if "REGUARD_KEY is wrong for this site or was rotated" in m]) == 1
+        assert len([m for m in lines.messages(logging.ERROR) if "REGUARD_KEY is wrong for this site, or was replaced more than 24 hours ago" in m]) == 1
 
 
 # ---------------------------------------------------------------------------------------------

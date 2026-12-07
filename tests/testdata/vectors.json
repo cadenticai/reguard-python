@@ -226,6 +226,77 @@
       "out": null
     },
     {
+      "why": "this key's signature second (a key rotation)",
+      "token": "v1.eyJ2IjoxLCJzaWQiOiJzaWRfYWJjIiwic2l0ZSI6InNpdGVfdmVjMSIsIm91dGNvbWUiOiJyZXZpZXciLCJjbGFpbXMiOlt7InJ1bGUiOiJleHRyYWN0aW9uLmNsYWltLmluamVjdGVkX2FwaV9jb2xsZWN0aW9uIiwibGFiZWwiOiJ1bmF1dGhvcml6ZWRfZXh0cmFjdGlvbiIsInN0YWdlIjoiY2FuZGlkYXRlIn0seyJydWxlIjoiYXV0b21hdGlvbi5jbGFpbS5jZHBfZHJpdmVyIiwibGFiZWwiOiJhdXRvbWF0ZWRfZXhwbG9yYXRpb24iLCJzdGFnZSI6ImFsZXJ0In1dLCJleHAiOjE4MDAwMDAwNjAwMDB9.6eNjdokqWJRGIiWZ37wqzvO34SSz2h7SjjJX7OUG944.O9TgUAP_V5Cn9VybQlNfVL5OMSWeJPkhH4FlTc0RNzQ",
+      "site": "site_vec1",
+      "sid": "sid_abc",
+      "out": {
+        "v": 1,
+        "sid": "sid_abc",
+        "site": "site_vec1",
+        "outcome": "review",
+        "claims": [
+          {
+            "rule": "extraction.claim.injected_api_collection",
+            "label": "unauthorized_extraction",
+            "stage": "candidate"
+          },
+          {
+            "rule": "automation.claim.cdp_driver",
+            "label": "automated_exploration",
+            "stage": "alert"
+          }
+        ],
+        "exp": 1800000060000
+      }
+    },
+    {
+      "why": "this key's signature fourth",
+      "token": "v1.eyJ2IjoxLCJzaWQiOiJzaWRfYWJjIiwic2l0ZSI6InNpdGVfdmVjMSIsIm91dGNvbWUiOiJyZXZpZXciLCJjbGFpbXMiOlt7InJ1bGUiOiJleHRyYWN0aW9uLmNsYWltLmluamVjdGVkX2FwaV9jb2xsZWN0aW9uIiwibGFiZWwiOiJ1bmF1dGhvcml6ZWRfZXh0cmFjdGlvbiIsInN0YWdlIjoiY2FuZGlkYXRlIn0seyJydWxlIjoiYXV0b21hdGlvbi5jbGFpbS5jZHBfZHJpdmVyIiwibGFiZWwiOiJhdXRvbWF0ZWRfZXhwbG9yYXRpb24iLCJzdGFnZSI6ImFsZXJ0In1dLCJleHAiOjE4MDAwMDAwNjAwMDB9.kzDZr_zwxw68oJg0nRt9zHRdFeG-riz8BaL4tSWksUc.Bp7nOZsCGOhzqw53u3jELLs8787AAcfo3zULdXb2uIc.aT2MJrWxc5F8ZGSfGL3WQA5WNDTJjgHWv1J8g9rh1ms.O9TgUAP_V5Cn9VybQlNfVL5OMSWeJPkhH4FlTc0RNzQ",
+      "site": "site_vec1",
+      "sid": "sid_abc",
+      "out": {
+        "v": 1,
+        "sid": "sid_abc",
+        "site": "site_vec1",
+        "outcome": "review",
+        "claims": [
+          {
+            "rule": "extraction.claim.injected_api_collection",
+            "label": "unauthorized_extraction",
+            "stage": "candidate"
+          },
+          {
+            "rule": "automation.claim.cdp_driver",
+            "label": "automated_exploration",
+            "stage": "alert"
+          }
+        ],
+        "exp": 1800000060000
+      }
+    },
+    {
+      "why": "more than four signatures",
+      "token": "v1.eyJ2IjoxLCJzaWQiOiJzaWRfYWJjIiwic2l0ZSI6InNpdGVfdmVjMSIsIm91dGNvbWUiOiJyZXZpZXciLCJjbGFpbXMiOlt7InJ1bGUiOiJleHRyYWN0aW9uLmNsYWltLmluamVjdGVkX2FwaV9jb2xsZWN0aW9uIiwibGFiZWwiOiJ1bmF1dGhvcml6ZWRfZXh0cmFjdGlvbiIsInN0YWdlIjoiY2FuZGlkYXRlIn0seyJydWxlIjoiYXV0b21hdGlvbi5jbGFpbS5jZHBfZHJpdmVyIiwibGFiZWwiOiJhdXRvbWF0ZWRfZXhwbG9yYXRpb24iLCJzdGFnZSI6ImFsZXJ0In1dLCJleHAiOjE4MDAwMDAwNjAwMDB9.kzDZr_zwxw68oJg0nRt9zHRdFeG-riz8BaL4tSWksUc.Bp7nOZsCGOhzqw53u3jELLs8787AAcfo3zULdXb2uIc.aT2MJrWxc5F8ZGSfGL3WQA5WNDTJjgHWv1J8g9rh1ms.O9TgUAP_V5Cn9VybQlNfVL5OMSWeJPkhH4FlTc0RNzQ.O9TgUAP_V5Cn9VybQlNfVL5OMSWeJPkhH4FlTc0RNzQ",
+      "site": "site_vec1",
+      "sid": "sid_abc",
+      "out": null
+    },
+    {
+      "why": "an empty signature among them",
+      "token": "v1.eyJ2IjoxLCJzaWQiOiJzaWRfYWJjIiwic2l0ZSI6InNpdGVfdmVjMSIsIm91dGNvbWUiOiJyZXZpZXciLCJjbGFpbXMiOlt7InJ1bGUiOiJleHRyYWN0aW9uLmNsYWltLmluamVjdGVkX2FwaV9jb2xsZWN0aW9uIiwibGFiZWwiOiJ1bmF1dGhvcml6ZWRfZXh0cmFjdGlvbiIsInN0YWdlIjoiY2FuZGlkYXRlIn0seyJydWxlIjoiYXV0b21hdGlvbi5jbGFpbS5jZHBfZHJpdmVyIiwibGFiZWwiOiJhdXRvbWF0ZWRfZXhwbG9yYXRpb24iLCJzdGFnZSI6ImFsZXJ0In1dLCJleHAiOjE4MDAwMDAwNjAwMDB9.O9TgUAP_V5Cn9VybQlNfVL5OMSWeJPkhH4FlTc0RNzQ.",
+      "site": "site_vec1",
+      "sid": "sid_abc",
+      "out": null
+    },
+    {
+      "why": "several signatures, none this key's",
+      "token": "v1.eyJ2IjoxLCJzaWQiOiJzaWRfYWJjIiwic2l0ZSI6InNpdGVfdmVjMSIsIm91dGNvbWUiOiJyZXZpZXciLCJjbGFpbXMiOlt7InJ1bGUiOiJleHRyYWN0aW9uLmNsYWltLmluamVjdGVkX2FwaV9jb2xsZWN0aW9uIiwibGFiZWwiOiJ1bmF1dGhvcml6ZWRfZXh0cmFjdGlvbiIsInN0YWdlIjoiY2FuZGlkYXRlIn0seyJydWxlIjoiYXV0b21hdGlvbi5jbGFpbS5jZHBfZHJpdmVyIiwibGFiZWwiOiJhdXRvbWF0ZWRfZXhwbG9yYXRpb24iLCJzdGFnZSI6ImFsZXJ0In1dLCJleHAiOjE4MDAwMDAwNjAwMDB9.kzDZr_zwxw68oJg0nRt9zHRdFeG-riz8BaL4tSWksUc.Bp7nOZsCGOhzqw53u3jELLs8787AAcfo3zULdXb2uIc",
+      "site": "site_vec1",
+      "sid": "sid_abc",
+      "out": null
+    },
+    {
       "why": "wrong version field",
       "token": "v1.eyJ2IjoyLCJzaWQiOiJzaWRfYWJjIiwic2l0ZSI6InNpdGVfdmVjMSIsIm91dGNvbWUiOiJyZXZpZXciLCJjbGFpbXMiOlt7InJ1bGUiOiJleHRyYWN0aW9uLmNsYWltLmluamVjdGVkX2FwaV9jb2xsZWN0aW9uIiwibGFiZWwiOiJ1bmF1dGhvcml6ZWRfZXh0cmFjdGlvbiIsInN0YWdlIjoiY2FuZGlkYXRlIn0seyJydWxlIjoiYXV0b21hdGlvbi5jbGFpbS5jZHBfZHJpdmVyIiwibGFiZWwiOiJhdXRvbWF0ZWRfZXhwbG9yYXRpb24iLCJzdGFnZSI6ImFsZXJ0In1dLCJleHAiOjE4MDAwMDAwNjAwMDB9.sP8XQzOo1EDjTUBglzdzVqpPzmzt4VT5GiJhiT5MOlg",
       "site": "site_vec1",
@@ -4578,7 +4649,7 @@
           "set-cookie": [
             "_s=newsid; Path=/; HttpOnly"
           ],
-          "date": "Sun, 06 Dec 2026 07:31:59 GMT",
+          "date": "Mon, 07 Dec 2026 17:25:41 GMT",
           "connection": "keep-alive",
           "keep-alive": "timeout=5",
           "transfer-encoding": "chunked"
@@ -4696,7 +4767,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796542319979,
+              "at": 1796664341312,
               "method": "GET",
               "url": "/products/:n?ref=&utm_source=",
               "item": "EQSQYOIX3UDCQOXe",
@@ -4732,7 +4803,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796542319979,
+              "at": 1796664341312,
               "method": "GET",
               "url": "/api/items?page=&q=&cb=",
               "item": "bb5M4uAcUsxex9_w",
@@ -4786,7 +4857,7 @@
               "internal": true
             },
             {
-              "at": 1796542319979,
+              "at": 1796664341313,
               "method": "GET",
               "url": "/.env",
               "item": "GRD3wb1mRPtrqk1L",
@@ -4825,7 +4896,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796542319980,
+              "at": 1796664341313,
               "method": "GET",
               "url": "",
               "item": "EQSQYOIX3UDCQOXe",
@@ -4864,7 +4935,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796542319980,
+              "at": 1796664341313,
               "method": "GET",
               "url": "",
               "item": "bb5M4uAcUsxex9_w",
@@ -4921,7 +4992,7 @@
               "internal": true
             },
             {
-              "at": 1796542319980,
+              "at": 1796664341314,
               "method": "GET",
               "url": "",
               "item": "GRD3wb1mRPtrqk1L",
@@ -4964,7 +5035,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796542319981,
+              "at": 1796664341314,
               "method": "GET",
               "url": "",
               "traits": {
@@ -5002,7 +5073,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796542319981,
+              "at": 1796664341314,
               "method": "GET",
               "url": "",
               "traits": {

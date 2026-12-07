@@ -142,8 +142,8 @@ class Health:
         with self._lock:
             if self.state != "rejected":
                 self.log.error(
-                    f"Reguard rejected REGUARD_KEY (HTTP {status}): it is wrong or was rotated. Copy the current key from the dashboard "
-                    "(Settings, Site key). Verdicts won't verify and require routes stay open until it is fixed."
+                    f"Reguard rejected REGUARD_KEY (HTTP {status}): it is wrong, or was replaced more than 24 hours ago. "
+                    "Copy the current key from the dashboard (API keys). Verdicts won't verify and require routes stay open until it is fixed."
                 )
             self._retry_at = self.now() + REJECTED_RETRY_MS
             self._move("rejected", f"HTTP {status}")

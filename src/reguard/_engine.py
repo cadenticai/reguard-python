@@ -38,6 +38,7 @@ from ._shared import (
     _JS_DOT,
     _S,
     BENIGN_TOOL_FAMILIES,
+    MAX_VERDICT_SIGNATURES,
     SESSION_COOKIE,
     VERDICT_COOKIE,
     Allowance,
@@ -340,7 +341,7 @@ def looks_current(site: str, cookie_header: Optional[str], now: Optional[float] 
     """
     token = cookie_value(cookie_header, VERDICT_COOKIE)
     parts = token.split(".") if token is not None else []
-    if len(parts) != 3 or parts[0] != "v1":
+    if not 3 <= len(parts) <= 2 + MAX_VERDICT_SIGNATURES or parts[0] != "v1":
         return False
     try:
         p = json.loads(_unb64url(parts[1]).decode("latin-1"))
@@ -1215,8 +1216,8 @@ class Engine:
                 self.log.once(
                     "bad-signatures",
                     "error",
-                    "most visitors' verdicts carry a signature this key doesn't match: REGUARD_KEY is wrong for this site or was rotated. "
-                    "Set the current key; during a rotation, set the old one as previous_key (REGUARD_KEY_PREVIOUS).",
+                    "most visitors' verdicts carry a signature this key doesn't match: REGUARD_KEY is wrong for this site, "
+                    "or was replaced more than 24 hours ago. Copy the current key from the dashboard (API keys).",
                 )
         return None
 

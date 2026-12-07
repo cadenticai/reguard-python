@@ -226,6 +226,10 @@ def _is_one(v: Any) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and v == 1
 
 
+MAX_VERDICT_SIGNATURES = 4
+"""The most signatures a verdict may carry; one with more is refused unread."""
+
+
 def verify_verdict(
     secret: str,
     token: Optional[str],
@@ -235,7 +239,8 @@ def verify_verdict(
 ) -> Optional[Dict[str, Any]]:
     """
     The payload if the token is authentic, unexpired and (when given) for this site and session;
-    otherwise None. Never raises.
+    otherwise None. Never raises. A token carries one signature per key that may verify it (during
+    a key rotation, the old key's and the new key's): any one matching ``secret`` will do.
     """
     try:
         if not token:
@@ -243,11 +248,11 @@ def verify_verdict(
         parts = token.split(".")
         v = parts[0] if len(parts) > 0 else None
         body = parts[1] if len(parts) > 1 else None
-        sig = parts[2] if len(parts) > 2 else None
-        if v != "v1" or not body or not sig:
+        sigs = parts[2:]
+        if v != "v1" or not body or not sigs or len(sigs) > MAX_VERDICT_SIGNATURES or not all(sigs):
             return None
         expected = hmac.new(utf8(secret), utf8("v1." + body), hashlib.sha256).digest()
-        if not hmac.compare_digest(expected, _unb64url(sig)):
+        if not any(hmac.compare_digest(expected, _unb64url(sig)) for sig in sigs):
             return None
         p = json.loads(_unb64url(body).decode("utf-8", errors="replace"), parse_constant=_no_constants)
         if not isinstance(p, dict) or not _is_one(p.get("v")):

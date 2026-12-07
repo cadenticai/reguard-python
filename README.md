@@ -2,23 +2,24 @@
 
 Reguard for your Python server. Reguard spots tools that take your web app apart or copy it (REA, AI
 browser agents, crawlers, scanners, site copiers, source-map downloaders) and tells your server,
-so you can slow them down. Normal visitors see nothing.
+so you can respond your way. Normal visitors see nothing.
 
 ```bash
 pip install reguard
 ```
 
 Put your site key in the server's environment as `REGUARD_KEY` (it looks like
-`rgk.your-site.v1.…`; copy it from https://reguard.site/app/). Then add the middleware.
+`rgk.your-site.v1.…`; copy it from https://reguard.site/app/, under API keys). Then add the middleware.
 
 ## Setup
 
-Flask (or any WSGI app: `reguard.wsgi(app)`):
+Flask (or any WSGI app: `reguard.wsgi(app, key=...)`):
 
 ```python
+import os
 import reguard
 
-app.wsgi_app = reguard.wsgi(app.wsgi_app)
+app.wsgi_app = reguard.wsgi(app.wsgi_app, key=os.environ.get("REGUARD_KEY"))
 ```
 
 Django (`settings.py`; sync and async):
@@ -29,18 +30,20 @@ MIDDLEWARE = [
     "reguard.django.ReguardMiddleware",
     # ...
 ]
-REGUARD = {}  # options, as below
+REGUARD = {"key": os.environ.get("REGUARD_KEY")}  # and other options, as below
 ```
 
-FastAPI or Starlette (or any ASGI app: `reguard.asgi(app)`):
+FastAPI or Starlette (or any ASGI app: `reguard.asgi(app, key=...)`):
 
 ```python
+import os
 import reguard
 
-app.add_middleware(reguard.ASGIMiddleware)
+app.add_middleware(reguard.ASGIMiddleware, key=os.environ.get("REGUARD_KEY"))
 ```
 
-The middleware serves `/_s/*` from your own domain, adds the Reguard script tag to your HTML pages,
+Reguard runs on your server and in your visitors' browsers, and the middleware sets up both: it
+serves `/_s/*` from your own domain, adds the Reguard script tag to your HTML pages,
 verifies each visitor's verdict, and sends Reguard short request summaries: hashes and shapes,
 never values. Addresses are sent only as a keyed hash. With no `REGUARD_KEY` it passes everything
 through, so local development keeps working.
@@ -48,13 +51,22 @@ through, so local development keeps working.
 Options are checked at startup: a mistake raises `reguard.ConfigError` (with `.option`, such as
 `"block.min_stage"`, and `.code`) instead of quietly switching protection off.
 
-## Read the verdict
+Check it, with your app running (needs Node 20+):
+
+```bash
+npx reguard check http://localhost:8000
+```
+
+## If a session is flagged
 
 ```python
 v = reguard.verdict(request)  # Flask, Django, Starlette or Falcon request; None when there is none
-if v and v.flagged(labels=["unauthorized_extraction"], min_stage="alert"):
-    ...
+if v and v.flagged():
+    ...  # your response here
 ```
+
+Reguard flags the session, not one request: every request from a flagged session carries it.
+`v.flagged(labels=[...], min_stage="alert")` narrows it.
 
 Django also sets `request.reguard`. In FastAPI, use the dependency:
 
@@ -66,32 +78,17 @@ async def items(verdict: reguard.fastapi.VerdictDep):  # Optional[reguard.Verdic
     ...
 ```
 
-## Dry run, then block
-
-See what blocking would do before it does it:
+## Let Reguard answer for you
 
 ```python
-reguard.wsgi(app, block={"dry_run": True})
-```
-
-Nothing is refused. Each request Reguard would have answered carries the decision:
-`reguard.decision(request)` (Django: `request.reguard_decision`) with `reason` (`flagged`,
-`flagged_server`, `require` or `pace`), `status` and `client_ip`. The decisions also show in the
-dashboard, and a count is logged once a minute. When you trust them, turn blocking on:
-
-```python
-reguard.wsgi(app, block=True)  # flagged visitors get a 429 "slow down" answer
-reguard.wsgi(app, block={
+reguard.wsgi(app, key=os.environ.get("REGUARD_KEY"), block={
     "require": ["/api/*"],          # API calls also need a live Reguard page
     "allow": ["/webhooks/*"],       # never blocked, paced or required
-    "dry_run": ["require"],         # roll out one reason at a time
+    "respond": respond,             # your response: fn(request, decision)
 })
 ```
 
-Page loads get a short HTML page and API calls get JSON with a stable `code` (`reguard.blocked`,
-`reguard.require`, `reguard.pace`), both with `Retry-After`. Give your own answer with
-`block={"respond": fn}`: `fn(request, decision)` returns `(status, headers, body)` or your
-framework's response.
+`respond(request, decision)` returns `(status, headers, body)` or your framework's response.
 
 ## Visitors and webhooks
 
@@ -138,7 +135,7 @@ All optional, as keyword arguments (or keys of Django's `settings.REGUARD`). Dur
 
 | Option | Default | |
 |---|---|---|
-| `key`, `previous_key` | `REGUARD_KEY`, `REGUARD_KEY_PREVIOUS` | Site key; the one you rotated away from |
+| `key`, `previous_key` | `REGUARD_KEY`, `REGUARD_KEY_PREVIOUS` | Site key; the one you replaced (not needed: a replaced key works for 24 hours) |
 | `block` | `False` | `True`, or a dict: `labels`, `status`, `min_stage`, `dry_run`, `allow`, `allow_if`, `respond`, `on_block`, `require`, `require_max_age`, `require_grace`, `require_grace_requests`, `require_grace_pages`, `require_refresh_requests`, `require_refresh`, `pace` |
 | `collect` | | What Reguard receives: `pages` (`"masked"`, `"hashed"`, `"off"`), `addresses` (`"hashed"`, `"off"`), `behavior`, `requests`, `skip` |
 | `client_ip` | `"auto"` | Your proxies: `"socket"`, `{"header": "x-real-ip"}`, `{"hops": 2}`, `{"proxies": ["35.191.0.0/16"]}` or a function |
@@ -164,7 +161,7 @@ key = test_key("shop")  # pass it as key=... or REGUARD_KEY
 flagged = verdict_cookie(key, claims=[claim("unauthorized_extraction", "alert")])
 
 client = app.test_client(use_cookies=False)  # Flask: else its cookie jar replaces your Cookie header
-assert client.get("/api/items", headers={"Cookie": flagged}).status_code == 429
+client.get("/api/items", headers={"Cookie": flagged})  # reguard.verdict(request).flagged() is True
 ```
 
 `verdict_cookie(key)` with no claims makes a clean visitor. Django's test `Client` takes it as
