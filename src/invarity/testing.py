@@ -1,10 +1,10 @@
 """
-reguard.testing: helpers for your own tests. Make a visitor Reguard has flagged (or a clean one)
+invarity.testing: helpers for your own tests. Make a visitor Invarity has flagged (or a clean one)
 without running a browser, and check how your app responds.
 
-    from reguard.testing import claim, test_key, verdict_cookie
+    from invarity.testing import claim, test_key, verdict_cookie
 
-    key = test_key("shop")                       # pass it as key=... or REGUARD_KEY
+    key = test_key("shop")                       # pass it as key=... or INVARITY_KEY
     cookie = verdict_cookie(key, claims=[claim("unauthorized_extraction", "alert")])
     assert client.get("/api/items", headers={"cookie": cookie}).status_code == 403
 
@@ -34,7 +34,7 @@ test_key.__test__ = False  # type: ignore[attr-defined]  # pytest: a helper, not
 
 
 def claim(label: Label, stage: Stage = "alert", rule: Optional[str] = None) -> Claim:
-    """One claim, as Reguard would make it (default stage "alert", rule "test.claim.<label>")."""
+    """One claim, as Invarity would make it (default stage "alert", rule "test.claim.<label>")."""
     return Claim(rule if rule is not None else f"test.claim.{label}", label, stage)
 
 
@@ -53,7 +53,7 @@ def verdict_cookie(
     """
     parsed = parse_site_key(key)
     if parsed is None or not parsed.site:
-        raise ValueError("verdict_cookie needs an rgk.… key (test_key() makes one)")
+        raise ValueError("verdict_cookie needs an ivk.… key (test_key() makes one)")
     items = [c.to_dict() if isinstance(c, Claim) else {"rule": c["rule"], "label": c["label"], "stage": c["stage"]} for c in claims]
     exp: Any = (now_ms() if issued_at is None else issued_at) + VERDICT_TTL_MS
     if isinstance(exp, float) and exp.is_integer():
@@ -66,11 +66,11 @@ def verdict_cookie(
 
 def sign_webhook(secret: Union[Secret, Sequence[Secret]], payload: Body, timestamp: Optional[float] = None) -> str:
     """
-    A Reguard-Signature header value for ``payload`` (the exact body you'll send your webhook
+    An Invarity-Signature header value for ``payload`` (the exact body you'll send your webhook
     handler), signed with ``secret`` at ``timestamp`` (epoch seconds; default now): test your handler
-    without Reguard. A list of secrets signs with each, as deliveries are during a secret rotation.
+    without Invarity. A list of secrets signs with each, as deliveries are during a secret rotation.
 
         body = json.dumps({"id": "evt_1", "type": "visitor.caught", "created": 0, "site": "shop", "data": {}})
-        client.post("/hooks/reguard", data=body, headers={"Reguard-Signature": sign_webhook("rgwh_test", body)})
+        client.post("/hooks/invarity", data=body, headers={"Invarity-Signature": sign_webhook("ivwh_test", body)})
     """
     return sign_webhook_payload(secret, payload, math.floor(time.time()) if timestamp is None else timestamp)

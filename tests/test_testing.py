@@ -1,4 +1,4 @@
-"""reguard.testing: keys, claims and verdict cookies for your own tests, checked against the middleware."""
+"""invarity.testing: keys, claims and verdict cookies for your own tests, checked against the middleware."""
 from __future__ import annotations
 
 import re
@@ -6,34 +6,34 @@ from typing import Any, Dict, Iterable
 
 import pytest
 
-import reguard
-from reguard._shared import now_ms, parse_site_key
-from reguard.testing import claim, test_key, verdict_cookie
+import invarity
+from invarity._shared import now_ms, parse_site_key
+from invarity.testing import claim, test_key, verdict_cookie
 from helpers import FakeTransport, call_asgi, call_wsgi
 
 
 def app(environ: Dict[str, Any], start_response: Any) -> Iterable[bytes]:
-    v = reguard.verdict(environ)
+    v = invarity.verdict(environ)
     start_response("200 OK", [("Content-Type", "text/plain")])
     return [f"{v.sid if v else None} {v.outcome if v else None} {len(v.claims) if v else None}".encode()]
 
 
 def middleware(key: str, **options: Any) -> Any:
-    return reguard.wsgi(app, key=key, transport=FakeTransport(), logger=False, flush_interval=3600, **options)
+    return invarity.wsgi(app, key=key, transport=FakeTransport(), logger=False, flush_interval=3600, **options)
 
 
 def test_test_key() -> None:
     key = test_key("shop")
-    assert re.fullmatch(r"rgk\.shop\.v1\.[A-Za-z0-9_-]{32}", key)
+    assert re.fullmatch(r"ivk\.shop\.v1\.[A-Za-z0-9_-]{32}", key)
     parsed = parse_site_key(key)
     assert parsed is not None and parsed.site == "shop"
-    assert test_key() != test_key() and test_key().startswith("rgk.test-site.v1.")
+    assert test_key() != test_key() and test_key().startswith("ivk.test-site.v1.")
     assert getattr(test_key, "__test__") is False  # importing it into a test module doesn't make it a test
 
 
 def test_claim() -> None:
-    assert claim("reverse_engineering") == reguard.Claim("test.claim.reverse_engineering", "reverse_engineering", "alert")
-    assert claim("unauthorized_extraction", "candidate", "custom.rule") == reguard.Claim("custom.rule", "unauthorized_extraction", "candidate")
+    assert claim("reverse_engineering") == invarity.Claim("test.claim.reverse_engineering", "reverse_engineering", "alert")
+    assert claim("unauthorized_extraction", "candidate", "custom.rule") == invarity.Claim("custom.rule", "unauthorized_extraction", "candidate")
 
 
 def test_a_clean_visitor_and_a_flagged_one() -> None:
@@ -45,7 +45,7 @@ def test_a_clean_visitor_and_a_flagged_one() -> None:
     blocking = middleware(key, block={"min_stage": "alert"})
     assert call_wsgi(blocking, "GET", "/api/x", {"cookie": cookie}).status == 403
     assert call_wsgi(blocking, "GET", "/api/x", {"cookie": verdict_cookie(key, claims=[claim("reverse_engineering", "candidate")])}).status == 200
-    assert call_asgi(reguard.asgi(_asgi, key=key, block=True, transport=FakeTransport(), logger=False, flush_interval=3600), "GET", "/x", {"cookie": cookie}).status == 403
+    assert call_asgi(invarity.asgi(_asgi, key=key, block=True, transport=FakeTransport(), logger=False, flush_interval=3600), "GET", "/x", {"cookie": cookie}).status == 403
 
 
 async def _asgi(scope: Any, receive: Any, send: Any) -> None:
@@ -64,7 +64,7 @@ def test_issued_at_and_expiry() -> None:
     assert call_wsgi(mw, "GET", "/", {"cookie": other}).text == "None None None"
 
 
-def test_needs_an_rgk_key() -> None:
-    for bad in ("bare_secret", "", "rgk.shop.v1"):
+def test_needs_an_ivk_key() -> None:
+    for bad in ("bare_secret", "", "ivk.shop.v1"):
         with pytest.raises(ValueError, match="test_key"):
             verdict_cookie(bad)

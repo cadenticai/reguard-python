@@ -2,11 +2,11 @@
   "generatedBy": "scripts/sdk-vectors.ts (from the Node implementation; do not edit by hand)",
   "site": "site_vec1",
   "secret": "vecSecret_0123456789abcdefABCDEF-xyz",
-  "key": "rgk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz",
+  "key": "ivk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz",
   "now": 1800000000000,
   "parseSiteKey": [
     {
-      "input": "rgk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz",
+      "input": "ivk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz",
       "out": {
         "site": "site_vec1",
         "version": 1,
@@ -14,7 +14,53 @@
       }
     },
     {
-      "input": "  rgk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz  ",
+      "input": "  ivk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz  ",
+      "out": {
+        "site": "site_vec1",
+        "version": 1,
+        "secret": "vecSecret_0123456789abcdefABCDEF-xyz"
+      }
+    },
+    {
+      "input": "ivk.site.with.dots.v3.abc_DEF-1",
+      "out": {
+        "site": "site.with.dots",
+        "version": 3,
+        "secret": "abc_DEF-1"
+      }
+    },
+    {
+      "input": "ivk.site.v1",
+      "out": null
+    },
+    {
+      "input": "ivk.site.vx.secret",
+      "out": null
+    },
+    {
+      "input": "ivk..v1.secret",
+      "out": null
+    },
+    {
+      "input": "bare_secret-123",
+      "out": {
+        "secret": "bare_secret-123"
+      }
+    },
+    {
+      "input": "bad secret",
+      "out": null
+    },
+    {
+      "input": "",
+      "out": null
+    },
+    {
+      "input": "ivk.site.v2.sec$ret",
+      "out": null
+    },
+    {
+      "input": "rgk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz",
       "out": {
         "site": "site_vec1",
         "version": 1,
@@ -34,29 +80,7 @@
       "out": null
     },
     {
-      "input": "rgk.site.vx.secret",
-      "out": null
-    },
-    {
-      "input": "rgk..v1.secret",
-      "out": null
-    },
-    {
-      "input": "bare_secret-123",
-      "out": {
-        "secret": "bare_secret-123"
-      }
-    },
-    {
-      "input": "bad secret",
-      "out": null
-    },
-    {
-      "input": "",
-      "out": null
-    },
-    {
-      "input": "rgk.site.v2.sec$ret",
+      "input": "xyz.site.v1.abc",
       "out": null
     }
   ],
@@ -4199,7 +4223,7 @@
       "ctx": {},
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\"}"
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"invarity.blocked\"}"
       }
     },
     {
@@ -4211,7 +4235,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\",\"reference\":\"vis_Ab3-_Ab3-_Ab3-_Ab3-_xy\"}"
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"invarity.blocked\",\"reference\":\"vis_Ab3-_Ab3-_Ab3-_Ab3-_xy\"}"
       }
     },
     {
@@ -4224,7 +4248,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\",\"reference\":\"vis_Ab3-_Ab3-_Ab3-_Ab3-_xy\"}"
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"invarity.blocked\",\"reference\":\"vis_Ab3-_Ab3-_Ab3-_Ab3-_xy\"}"
       }
     },
     {
@@ -4236,7 +4260,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\"}"
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"invarity.blocked\"}"
       }
     },
     {
@@ -4249,7 +4273,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\"}"
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"invarity.blocked\"}"
       }
     },
     {
@@ -4322,7 +4346,7 @@
       "ctx": {},
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\"}"
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"invarity.blocked\"}"
       }
     },
     {
@@ -4334,7 +4358,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\",\"reference\":\"vis_Ab3-_Ab3-_Ab3-_Ab3-_xy\"}"
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"invarity.blocked\",\"reference\":\"vis_Ab3-_Ab3-_Ab3-_Ab3-_xy\"}"
       }
     },
     {
@@ -4347,7 +4371,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\",\"reference\":\"vis_Ab3-_Ab3-_Ab3-_Ab3-_xy\"}"
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"invarity.blocked\",\"reference\":\"vis_Ab3-_Ab3-_Ab3-_Ab3-_xy\"}"
       }
     },
     {
@@ -4359,7 +4383,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\"}"
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"invarity.blocked\"}"
       }
     },
     {
@@ -4372,7 +4396,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"reguard.blocked\"}"
+        "body": "{\"error\":\"This visit was blocked. This site doesn't let automated tools copy it.\",\"code\":\"invarity.blocked\"}"
       }
     },
     {
@@ -4445,7 +4469,7 @@
       "ctx": {},
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"reguard.require\"}"
+        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"invarity.require\"}"
       }
     },
     {
@@ -4457,7 +4481,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"reguard.require\"}"
+        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"invarity.require\"}"
       }
     },
     {
@@ -4470,7 +4494,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"reguard.require\"}"
+        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"invarity.require\"}"
       }
     },
     {
@@ -4482,7 +4506,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"reguard.require\"}"
+        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"invarity.require\"}"
       }
     },
     {
@@ -4495,7 +4519,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"reguard.require\"}"
+        "body": "{\"error\":\"This request needs the page's security check. Reload the page and try again.\",\"code\":\"invarity.require\"}"
       }
     },
     {
@@ -4568,7 +4592,7 @@
       "ctx": {},
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"reguard.pace\"}"
+        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"invarity.pace\"}"
       }
     },
     {
@@ -4580,7 +4604,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"reguard.pace\"}"
+        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"invarity.pace\"}"
       }
     },
     {
@@ -4593,7 +4617,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"reguard.pace\"}"
+        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"invarity.pace\"}"
       }
     },
     {
@@ -4605,7 +4629,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"reguard.pace\"}"
+        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"invarity.pace\"}"
       }
     },
     {
@@ -4618,7 +4642,7 @@
       },
       "out": {
         "contentType": "application/json",
-        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"reguard.pace\"}"
+        "body": "{\"error\":\"Too many requests. Try again in a moment.\",\"code\":\"invarity.pace\"}"
       }
     }
   ],
@@ -4835,14 +4859,14 @@
     }
   ],
   "webhookSignature": {
-    "secret": "rgwh_vectorSecret0123456789abcdEF",
-    "previous": "rgwh_previousSecret9876543210zyxWV",
+    "secret": "ivwh_vectorSecret0123456789abcdEF",
+    "previous": "ivwh_previousSecret9876543210zyxWV",
     "cases": [
       {
         "name": "valid",
         "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
-        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
-        "secret": "rgwh_vectorSecret0123456789abcdEF",
+        "header": "t=1800000000,v1=f3cfa416677553fdfda84f75aa8e8dcb62b34daea5bc0e430fc0a7186875562a",
+        "secret": "ivwh_vectorSecret0123456789abcdEF",
         "now": 1800000010,
         "out": {
           "ok": true,
@@ -4852,8 +4876,8 @@
       {
         "name": "valid with the previous secret, during a rotation",
         "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
-        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72,v1=0891a844bb1a1e4468bfd389cf0dfa0658dfa89001f543f03a5b24eefc6b725b",
-        "secret": "rgwh_previousSecret9876543210zyxWV",
+        "header": "t=1800000000,v1=f3cfa416677553fdfda84f75aa8e8dcb62b34daea5bc0e430fc0a7186875562a,v1=c3d4e469b9a1e6aaa8c4c478552a7f1dd76395e5a9425c7e7ca2f31fe66c23f5",
+        "secret": "ivwh_previousSecret9876543210zyxWV",
         "now": 1800000000,
         "out": {
           "ok": true,
@@ -4863,8 +4887,8 @@
       {
         "name": "valid at the edge of the tolerance",
         "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
-        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
-        "secret": "rgwh_vectorSecret0123456789abcdEF",
+        "header": "t=1800000000,v1=f3cfa416677553fdfda84f75aa8e8dcb62b34daea5bc0e430fc0a7186875562a",
+        "secret": "ivwh_vectorSecret0123456789abcdEF",
         "now": 1800000300,
         "out": {
           "ok": true,
@@ -4874,8 +4898,8 @@
       {
         "name": "tampered body",
         "payload": "{\"id\":\"evt_43\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
-        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
-        "secret": "rgwh_vectorSecret0123456789abcdEF",
+        "header": "t=1800000000,v1=f3cfa416677553fdfda84f75aa8e8dcb62b34daea5bc0e430fc0a7186875562a",
+        "secret": "ivwh_vectorSecret0123456789abcdEF",
         "now": 1800000000,
         "out": {
           "ok": false,
@@ -4885,8 +4909,8 @@
       {
         "name": "wrong secret",
         "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
-        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
-        "secret": "rgwh_someoneElse",
+        "header": "t=1800000000,v1=f3cfa416677553fdfda84f75aa8e8dcb62b34daea5bc0e430fc0a7186875562a",
+        "secret": "ivwh_someoneElse",
         "now": 1800000000,
         "out": {
           "ok": false,
@@ -4896,8 +4920,8 @@
       {
         "name": "replayed later",
         "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
-        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
-        "secret": "rgwh_vectorSecret0123456789abcdEF",
+        "header": "t=1800000000,v1=f3cfa416677553fdfda84f75aa8e8dcb62b34daea5bc0e430fc0a7186875562a",
+        "secret": "ivwh_vectorSecret0123456789abcdEF",
         "now": 1800000301,
         "out": {
           "ok": false,
@@ -4907,8 +4931,8 @@
       {
         "name": "signed in the future",
         "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
-        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
-        "secret": "rgwh_vectorSecret0123456789abcdEF",
+        "header": "t=1800000000,v1=f3cfa416677553fdfda84f75aa8e8dcb62b34daea5bc0e430fc0a7186875562a",
+        "secret": "ivwh_vectorSecret0123456789abcdEF",
         "now": 1799999699,
         "out": {
           "ok": false,
@@ -4918,8 +4942,8 @@
       {
         "name": "tolerance 0 skips the time check",
         "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
-        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
-        "secret": "rgwh_vectorSecret0123456789abcdEF",
+        "header": "t=1800000000,v1=f3cfa416677553fdfda84f75aa8e8dcb62b34daea5bc0e430fc0a7186875562a",
+        "secret": "ivwh_vectorSecret0123456789abcdEF",
         "now": 1800086400,
         "tolerance": 0,
         "out": {
@@ -4931,7 +4955,7 @@
         "name": "no header",
         "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
         "header": null,
-        "secret": "rgwh_vectorSecret0123456789abcdEF",
+        "secret": "ivwh_vectorSecret0123456789abcdEF",
         "now": 1800000000,
         "out": {
           "ok": false,
@@ -4941,7 +4965,7 @@
       {
         "name": "no secret",
         "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
-        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
+        "header": "t=1800000000,v1=f3cfa416677553fdfda84f75aa8e8dcb62b34daea5bc0e430fc0a7186875562a",
         "secret": null,
         "now": 1800000000,
         "out": {
@@ -4952,8 +4976,8 @@
       {
         "name": "malformed: no t",
         "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
-        "header": "v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72",
-        "secret": "rgwh_vectorSecret0123456789abcdEF",
+        "header": "v1=f3cfa416677553fdfda84f75aa8e8dcb62b34daea5bc0e430fc0a7186875562a",
+        "secret": "ivwh_vectorSecret0123456789abcdEF",
         "now": 1800000000,
         "out": {
           "ok": false,
@@ -4964,7 +4988,7 @@
         "name": "malformed: short signature",
         "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
         "header": "t=1800000000,v1=abc123",
-        "secret": "rgwh_vectorSecret0123456789abcdEF",
+        "secret": "ivwh_vectorSecret0123456789abcdEF",
         "now": 1800000000,
         "out": {
           "ok": false,
@@ -4974,8 +4998,8 @@
       {
         "name": "unknown schemes are ignored",
         "payload": "{\"id\":\"evt_42\",\"type\":\"visitor.caught\",\"created\":1800000000,\"site\":\"site_vec1\",\"data\":{\"visitor\":{\"id\":\"vis_AbCdEfGhIjKlMnOpQrStUv\",\"caught\":true,\"labels\":[\"reverse_engineering\"]}}}",
-        "header": "t=1800000000,v1=4cc15f5c3013c8a466e929a54c074a3bdd7fcd736c052adf6bebad1fd5689d72,v0=deadbeef,x=1",
-        "secret": "rgwh_vectorSecret0123456789abcdEF",
+        "header": "t=1800000000,v1=f3cfa416677553fdfda84f75aa8e8dcb62b34daea5bc0e430fc0a7186875562a,v0=deadbeef,x=1",
+        "secret": "ivwh_vectorSecret0123456789abcdEF",
         "now": 1800000000,
         "out": {
           "ok": true,
@@ -4985,8 +5009,8 @@
       {
         "name": "signed, but not an event",
         "payload": "this is not json",
-        "header": "t=1800000000,v1=de421b98f7ae559e00d8dad1cc95f2fd0d0e70db546e431be3ad0682e9ca79c3",
-        "secret": "rgwh_vectorSecret0123456789abcdEF",
+        "header": "t=1800000000,v1=9955a05313ab03f70b40519fb0ab0d36c97434c9a5947890cc172bdb14a5345e",
+        "secret": "ivwh_vectorSecret0123456789abcdEF",
         "now": 1800000000,
         "out": {
           "ok": false,
@@ -5005,7 +5029,7 @@
       "out": {
         "request": {
           "url": "https://collector.example/v1/visitors/vis_AbCdEfGhIjKlMnOpQrStUv",
-          "authorization": "Bearer rgk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz"
+          "authorization": "Bearer ivk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz"
         }
       }
     },
@@ -5016,7 +5040,7 @@
       "out": {
         "request": {
           "url": "https://collector.example/v1/events",
-          "authorization": "Bearer rgk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz"
+          "authorization": "Bearer ivk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz"
         }
       }
     },
@@ -5029,7 +5053,7 @@
       "out": {
         "request": {
           "url": "https://collector.example/v1/events?after=evt_41",
-          "authorization": "Bearer rgk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz"
+          "authorization": "Bearer ivk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz"
         }
       }
     },
@@ -5047,7 +5071,7 @@
       "out": {
         "request": {
           "url": "https://collector.example/v1/events?after=evt_41&limit=10&type=visitor.caught%2Cvisitor.returned",
-          "authorization": "Bearer rgk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz"
+          "authorization": "Bearer ivk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz"
         }
       }
     },
@@ -5224,6 +5248,8 @@
           "x-forwarded-for": "203.0.113.7, 10.0.0.2",
           "x-real-ip": "203.0.113.7",
           "cf-connecting-ip": "203.0.113.7",
+          "x-invarity-visitor": "forged.forged",
+          "x-invarity-site": "forged",
           "x-reguard-visitor": "forged.forged",
           "x-reguard-site": "forged",
           "referer": "https://shop.example/private/page?token=abc",
@@ -5240,8 +5266,8 @@
         "sec-fetch-dest": "script",
         "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "x-custom": "kept",
-        "x-reguard-site": "site_vec1.YwlNCQ2qoJcJBvCr",
-        "x-reguard-visitor": "Lqpg1xTm1l7vuK2Vh-wuq-.bz_-5KN5Ator5O1L"
+        "x-invarity-site": "site_vec1.YwlNCQ2qoJcJBvCr",
+        "x-invarity-visitor": "Lqpg1xTm1l7vuK2Vh-wuq-.bz_-5KN5Ator5O1L"
       },
       "response": {
         "status": 200,
@@ -5251,7 +5277,7 @@
           "set-cookie": [
             "_s=newsid; Path=/; HttpOnly"
           ],
-          "date": "Mon, 07 Dec 2026 21:05:42 GMT",
+          "date": "Tue, 08 Dec 2026 18:00:55 GMT",
           "connection": "keep-alive",
           "keep-alive": "timeout=5",
           "transfer-encoding": "chunked"
@@ -5269,8 +5295,8 @@
         "sec-fetch-dest": "script",
         "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "x-custom": "kept",
-        "x-reguard-site": "site_vec1.YwlNCQ2qoJcJBvCr",
-        "x-reguard-visitor": "-.Su5afabPTm59-vtd"
+        "x-invarity-site": "site_vec1.YwlNCQ2qoJcJBvCr",
+        "x-invarity-visitor": "-.Su5afabPTm59-vtd"
       }
     },
     "summaries": {
@@ -5358,7 +5384,7 @@
       ],
       "masked": {
         "url": "http://collector.test/_s/v1/server",
-        "authorization": "Bearer rgk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz",
+        "authorization": "Bearer ivk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz",
         "batch": {
           "site": "site_vec1",
           "collect": {
@@ -5369,7 +5395,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796677542219,
+              "at": 1796752855874,
               "method": "GET",
               "url": "/products/:n?ref=&utm_source=",
               "item": "EQSQYOIX3UDCQOXe",
@@ -5405,7 +5431,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796677542220,
+              "at": 1796752855875,
               "method": "GET",
               "url": "/api/items?page=&q=&cb=",
               "item": "bb5M4uAcUsxex9_w",
@@ -5459,7 +5485,7 @@
               "internal": true
             },
             {
-              "at": 1796677542220,
+              "at": 1796752855875,
               "method": "GET",
               "url": "/.env",
               "item": "GRD3wb1mRPtrqk1L",
@@ -5487,7 +5513,7 @@
       },
       "hashed": {
         "url": "http://collector.test/_s/v1/server",
-        "authorization": "Bearer rgk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz",
+        "authorization": "Bearer ivk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz",
         "batch": {
           "site": "site_vec1",
           "collect": {
@@ -5498,7 +5524,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796677542222,
+              "at": 1796752855876,
               "method": "GET",
               "url": "",
               "item": "EQSQYOIX3UDCQOXe",
@@ -5537,7 +5563,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796677542222,
+              "at": 1796752855876,
               "method": "GET",
               "url": "",
               "item": "bb5M4uAcUsxex9_w",
@@ -5594,7 +5620,7 @@
               "internal": true
             },
             {
-              "at": 1796677542222,
+              "at": 1796752855876,
               "method": "GET",
               "url": "",
               "item": "GRD3wb1mRPtrqk1L",
@@ -5626,7 +5652,7 @@
       },
       "off": {
         "url": "http://collector.test/_s/v1/server",
-        "authorization": "Bearer rgk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz",
+        "authorization": "Bearer ivk.site_vec1.v1.vecSecret_0123456789abcdefABCDEF-xyz",
         "batch": {
           "site": "site_vec1",
           "collect": {
@@ -5637,7 +5663,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796677542223,
+              "at": 1796752855877,
               "method": "GET",
               "url": "",
               "traits": {
@@ -5675,7 +5701,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796677542223,
+              "at": 1796752855877,
               "method": "GET",
               "url": "",
               "traits": {
@@ -5804,7 +5830,7 @@
             "status": 403,
             "appRan": false,
             "retryAfter": null,
-            "code": "reguard.blocked",
+            "code": "invarity.blocked",
             "decision": null
           },
           {
@@ -5860,7 +5886,7 @@
             "status": 403,
             "appRan": false,
             "retryAfter": null,
-            "code": "reguard.blocked",
+            "code": "invarity.blocked",
             "decision": null
           }
         ]
@@ -5931,7 +5957,7 @@
             "status": 429,
             "appRan": false,
             "retryAfter": "5",
-            "code": "reguard.require",
+            "code": "invarity.require",
             "decision": null
           },
           {
@@ -5959,7 +5985,7 @@
             "status": 429,
             "appRan": false,
             "retryAfter": "5",
-            "code": "reguard.require",
+            "code": "invarity.require",
             "decision": null
           }
         ]
@@ -5997,7 +6023,7 @@
             "status": 429,
             "appRan": false,
             "retryAfter": "5",
-            "code": "reguard.require",
+            "code": "invarity.require",
             "decision": null
           },
           {
@@ -6133,7 +6159,7 @@
             "status": 429,
             "appRan": false,
             "retryAfter": "2",
-            "code": "reguard.pace",
+            "code": "invarity.pace",
             "decision": null
           },
           {
@@ -6226,7 +6252,7 @@
             "status": 403,
             "appRan": false,
             "retryAfter": null,
-            "code": "reguard.blocked",
+            "code": "invarity.blocked",
             "decision": null
           }
         ]
@@ -6323,7 +6349,7 @@
             "status": 403,
             "appRan": false,
             "retryAfter": null,
-            "code": "reguard.blocked",
+            "code": "invarity.blocked",
             "decision": null
           },
           {
@@ -6485,21 +6511,21 @@
             "status": 429,
             "appRan": false,
             "retryAfter": "5",
-            "code": "reguard.require",
+            "code": "invarity.require",
             "decision": null
           },
           {
             "status": 429,
             "appRan": false,
             "retryAfter": "5",
-            "code": "reguard.require",
+            "code": "invarity.require",
             "decision": null
           },
           {
             "status": 403,
             "appRan": false,
             "retryAfter": null,
-            "code": "reguard.blocked",
+            "code": "invarity.blocked",
             "decision": null
           }
         ]

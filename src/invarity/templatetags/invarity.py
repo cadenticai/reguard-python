@@ -1,12 +1,12 @@
 """
-``{% load reguard %}{% reguard_script %}``: Reguard's script tag in a Django template, for pages the
-middleware doesn't add it to (``"inject": False`` in ``settings.REGUARD``, or compression inside the
-app). Add ``"reguard"`` to ``INSTALLED_APPS``.
+``{% load invarity %}{% invarity_script %}``: Invarity's script tag in a Django template, for pages the
+middleware doesn't add it to (``"inject": False`` in ``settings.INVARITY``, or compression inside the
+app). Add ``"invarity"`` to ``INSTALLED_APPS``.
 
 The tag carries the request's CSP nonce when there is one: Django's own (6.0+,
 ``ContentSecurityPolicyMiddleware``), django-csp's (``request.csp_nonce``), or the ``csp_nonce`` /
-``CSP_NONCE`` their context processors add. ``{% reguard_script nonce=value %}`` passes one yourself.
-It renders nothing without a key, or before Django has loaded ``reguard.django.ReguardMiddleware``.
+``CSP_NONCE`` their context processors add. ``{% invarity_script nonce=value %}`` passes one yourself.
+It renders nothing without a key, or before Django has loaded ``invarity.django.InvarityMiddleware``.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from typing import Any, List, Optional
 from django import template
 from django.utils.safestring import SafeString, mark_safe
 
-from reguard.django import script_tag
+from invarity.django import script_tag
 
 try:  # Django 6.0+
     from django.middleware.csp import get_nonce as _django_nonce
@@ -42,6 +42,6 @@ def _request_nonce(context: Any) -> Optional[str]:
 
 
 @register.simple_tag(takes_context=True)
-def reguard_script(context: Any, nonce: Optional[str] = None) -> SafeString:
-    """Reguard's script tag, with the request's CSP nonce (or ``nonce``); "" without a key."""
+def invarity_script(context: Any, nonce: Optional[str] = None) -> SafeString:
+    """Invarity's script tag, with the request's CSP nonce (or ``nonce``); "" without a key."""
     return mark_safe(script_tag(str(nonce) if nonce is not None else _request_nonce(context)))

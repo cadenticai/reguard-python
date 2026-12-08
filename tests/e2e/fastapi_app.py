@@ -1,4 +1,4 @@
-"""FastAPI on uvicorn, with app.add_middleware(reguard.ASGIMiddleware) and Depends(reguard.fastapi.verdict)."""
+"""FastAPI on uvicorn, with app.add_middleware(invarity.ASGIMiddleware) and Depends(invarity.fastapi.verdict)."""
 from __future__ import annotations
 
 import socket
@@ -8,12 +8,12 @@ import uvicorn
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse, Response
 
-from common import OPTIONS, PAGE, forged_json, ready, reguard, stats_json, verdict_json
+from common import OPTIONS, PAGE, forged_json, invarity, ready, stats_json, verdict_json
 
-import reguard.fastapi  # noqa: E402
+import invarity.fastapi  # noqa: E402
 
 app = FastAPI()
-app.add_middleware(reguard.ASGIMiddleware, **OPTIONS)
+app.add_middleware(invarity.ASGIMiddleware, **OPTIONS)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -23,8 +23,8 @@ async def page() -> HTMLResponse:
 
 
 @app.get("/api/verdict")
-async def api_verdict(request: Request, verdict: Optional[reguard.Verdict] = Depends(reguard.fastapi.verdict)) -> Response:
-    assert request.state.reguard is verdict and reguard.verdict(request) is verdict
+async def api_verdict(request: Request, verdict: Optional[invarity.Verdict] = Depends(invarity.fastapi.verdict)) -> Response:
+    assert request.state.invarity is verdict and invarity.verdict(request) is verdict
     return Response(verdict_json(verdict), media_type="application/json")
 
 

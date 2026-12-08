@@ -12,12 +12,12 @@ from typing import Any, Callable, Dict, List, Optional
 
 import pytest
 
-import reguard
-import reguard.testing
-from reguard import _shared as s
-from reguard._config import ConfigError, check_options
-from reguard._engine import TagSettings, Verdict, answer_host, browser_headers, csp_nonce, default_answer, render_script_tag
-from reguard._shared import CollectSettings as Settings
+import invarity
+import invarity.testing
+from invarity import _shared as s
+from invarity._config import ConfigError, check_options
+from invarity._engine import TagSettings, Verdict, answer_host, browser_headers, csp_nonce, default_answer, render_script_tag
+from invarity._shared import CollectSettings as Settings
 from helpers import FakeTransport, call_asgi, call_wsgi
 
 HERE = os.path.dirname(__file__)
@@ -61,7 +61,7 @@ def py_path(node_path: str) -> str:
 
 
 def py_options(node: Dict[str, Any], prefix: str = "") -> Dict[str, Any]:
-    """Node reguard() options as Python takes them: names translated, milliseconds (…Ms) to seconds."""
+    """Node invarity() options as Python takes them: names translated, milliseconds (…Ms) to seconds."""
     out: Dict[str, Any] = {}
     for k, v in node.items():
         node_path = f"{prefix}.{k}" if prefix else k
@@ -223,7 +223,7 @@ def test_allowance() -> None:
 def test_hmac() -> None:
     for case in V["hmac"]["hash16"]:
         assert HASH16(case["input"]) == case["out"]
-    eng = reguard.wsgi(lambda e, sr: [], key=KEY, collect={"requests": False}, logger=False).engine
+    eng = invarity.wsgi(lambda e, sr: [], key=KEY, collect={"requests": False}, logger=False).engine
     for case in V["hmac"]["visitorHash"]:
         assert eng.visitor_hash(case["address"]) == case["out"]
 
@@ -241,7 +241,7 @@ def test_normalize_ip(case: Dict[str, Any]) -> None:
 
 @covers("addressRanges")
 def test_address_ranges():
-    from reguard import _shared
+    from invarity import _shared
 
     r = V["addressRanges"]
     assert list(_shared.CLOUDFLARE_RANGES) == r["cloudflare"]
@@ -310,7 +310,7 @@ def test_config_errors(case: Dict[str, Any]) -> None:
     assert {"option": info.value.option, "code": info.value.code} == {"option": py_path(want["option"]), "code": want["code"]}
     # The middleware refuses the same options at startup, before it looks at the key.
     with pytest.raises(ConfigError) as again:
-        reguard.wsgi(lambda e, sr: [], logger=False, **options)
+        invarity.wsgi(lambda e, sr: [], logger=False, **options)
     assert (again.value.option, again.value.code) == (info.value.option, info.value.code)
 
 
@@ -372,11 +372,11 @@ def test_render_script_tag(case: Dict[str, Any]) -> None:
 @covers("testCookie")
 @pytest.mark.parametrize("case", V["testCookie"], ids=_ids(V["testCookie"], "sid"))
 def test_test_cookie(case: Dict[str, Any]) -> None:
-    claims = [reguard.testing.claim(c["label"], c["stage"], c["rule"]) for c in case["claims"]]
+    claims = [invarity.testing.claim(c["label"], c["stage"], c["rule"]) for c in case["claims"]]
     visitor = case.get("visitor")
-    assert reguard.testing.verdict_cookie(KEY, claims=claims, sid=case["sid"], issued_at=case["issuedAt"], visitor=visitor) == case["out"]
+    assert invarity.testing.verdict_cookie(KEY, claims=claims, sid=case["sid"], issued_at=case["issuedAt"], visitor=visitor) == case["out"]
     # Claims given as dicts make the same bytes.
-    assert reguard.testing.verdict_cookie(KEY, claims=case["claims"], sid=case["sid"], issued_at=case["issuedAt"], visitor=visitor) == case["out"]
+    assert invarity.testing.verdict_cookie(KEY, claims=case["claims"], sid=case["sid"], issued_at=case["issuedAt"], visitor=visitor) == case["out"]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -415,10 +415,10 @@ def test_script_tags(case: Dict[str, Any], flavor: str) -> None:
     page = ["<html><head></head><body></body></html>"]
     opts = dict(BASE, transport=FakeTransport(), **py_options(case["options"]))
     if flavor == "wsgi":
-        mw = reguard.wsgi(_page_app(200, "text/html", page), **opts)
+        mw = invarity.wsgi(_page_app(200, "text/html", page), **opts)
         res = call_wsgi(mw, "GET", "/", {"accept": "text/html"})
     else:
-        mw = reguard.asgi(_asgi_page_app(200, "text/html", page), **opts)
+        mw = invarity.asgi(_asgi_page_app(200, "text/html", page), **opts)
         res = call_asgi(mw, "GET", "/", {"accept": "text/html"})
     m = TAG_RE.search(res.text)
     assert (m.group(0) if m else "") == case["tag"]
@@ -431,9 +431,9 @@ def test_script_tags(case: Dict[str, Any], flavor: str) -> None:
 def test_injection(case: Dict[str, Any], flavor: str) -> None:
     opts = dict(BASE, transport=FakeTransport())
     if flavor == "wsgi":
-        res = call_wsgi(reguard.wsgi(_page_app(case["status"], case["contentType"], case["chunks"]), **opts), "GET", "/page", {"accept": "text/html"})
+        res = call_wsgi(invarity.wsgi(_page_app(case["status"], case["contentType"], case["chunks"]), **opts), "GET", "/page", {"accept": "text/html"})
     else:
-        res = call_asgi(reguard.asgi(_asgi_page_app(case["status"], case["contentType"], case["chunks"]), **opts), "GET", "/page", {"accept": "text/html"})
+        res = call_asgi(invarity.asgi(_asgi_page_app(case["status"], case["contentType"], case["chunks"]), **opts), "GET", "/page", {"accept": "text/html"})
     assert res.status == case["status"]
     assert res.text == case["out"]
     assert res.get("content-length") == case["contentLength"]
@@ -450,9 +450,9 @@ def _proxy(flavor: str, collect: Any = None) -> Dict[str, Any]:
         raise AssertionError("the app never sees /_s/*")
 
     if flavor == "wsgi":
-        res = call_wsgi(reguard.wsgi(never, **opts), r["method"], r["path"], r["headers"])
+        res = call_wsgi(invarity.wsgi(never, **opts), r["method"], r["path"], r["headers"])
     else:
-        res = call_asgi(reguard.asgi(never, **opts), r["method"], r["path"], r["headers"])
+        res = call_asgi(invarity.asgi(never, **opts), r["method"], r["path"], r["headers"])
     call = next(c for c in transport.calls if "/_s/sdk.js" in c["url"])
     return {"res": res, "call": call}
 
@@ -508,7 +508,7 @@ def test_summaries(mode: str, collect: Any, flavor: str) -> None:
         await send({"type": "http.response.start", "status": r["status"], "headers": [(b"content-type", r["contentType"].encode())]})
         await send({"type": "http.response.body", "body": r["body"].encode("utf-8")})
 
-    mw = reguard.wsgi(wsgi_app, **opts) if flavor == "wsgi" else reguard.asgi(asgi_app, **opts)
+    mw = invarity.wsgi(wsgi_app, **opts) if flavor == "wsgi" else invarity.asgi(asgi_app, **opts)
     for r in requests:  # from the 127.0.0.1 peer, as in the vectors
         if flavor == "wsgi":
             call_wsgi(mw, r["method"], r["path"], r["headers"])
@@ -536,7 +536,7 @@ def test_scenarios(scenario: Dict[str, Any], flavor: str) -> None:
     """Each step through the middleware from the scenario's peer; the app reports that it ran and any dry-run decision."""
     current: Dict[str, Any] = {}
 
-    def headers_for(decision: Optional[reguard.Decision]) -> List[Any]:
+    def headers_for(decision: Optional[invarity.Decision]) -> List[Any]:
         a = current["app"]
         h = [("x-app", "ran"), ("content-type", a["contentType"])]
         if decision is not None:
@@ -544,16 +544,16 @@ def test_scenarios(scenario: Dict[str, Any], flavor: str) -> None:
         return h
 
     def wsgi_app(environ: Dict[str, Any], start_response: Any) -> Any:
-        start_response(f"{current['app']['status']} X", headers_for(reguard.decision(environ)))
+        start_response(f"{current['app']['status']} X", headers_for(invarity.decision(environ)))
         return [current["app"]["body"].encode("utf-8")]
 
     async def asgi_app(scope: Dict[str, Any], receive: Any, send: Any) -> None:
-        h = headers_for(reguard.decision(scope))
+        h = headers_for(invarity.decision(scope))
         await send({"type": "http.response.start", "status": current["app"]["status"], "headers": [(n.encode(), v.encode()) for n, v in h]})
         await send({"type": "http.response.body", "body": current["app"]["body"].encode("utf-8")})
 
     opts = dict(BASE, transport=FakeTransport(), **py_options(scenario["options"]))
-    mw = reguard.wsgi(wsgi_app, **opts) if flavor == "wsgi" else reguard.asgi(asgi_app, **opts)
+    mw = invarity.wsgi(wsgi_app, **opts) if flavor == "wsgi" else invarity.asgi(asgi_app, **opts)
     got = []
     for step in scenario["steps"]:
         current["app"] = step["app"]
@@ -601,21 +601,21 @@ def test_verdict_visitor(case: Dict[str, Any]) -> None:
 @pytest.mark.parametrize("case", V["pushedVisitor"], ids=[c["cookie"] for c in V["pushedVisitor"]])
 def test_pushed_visitor(case: Dict[str, Any], flavor: str) -> None:
     """The collector answers a batch of summaries with ``reply``; the next request from that session carries its visitor."""
-    seen: List[Optional[reguard.Verdict]] = []
+    seen: List[Optional[invarity.Verdict]] = []
 
     def wsgi_app(environ: Dict[str, Any], start_response: Any) -> Any:
-        seen.append(reguard.verdict(environ))
+        seen.append(invarity.verdict(environ))
         start_response("200 OK", [("content-type", "application/json")])
         return [b"{}"]
 
     async def asgi_app(scope: Dict[str, Any], receive: Any, send: Any) -> None:
-        seen.append(reguard.verdict(scope))
+        seen.append(invarity.verdict(scope))
         await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/json")]})
         await send({"type": "http.response.body", "body": b"{}"})
 
     transport = FakeTransport(server_reply=case["reply"])
     opts = dict(BASE, transport=transport)
-    mw = reguard.wsgi(wsgi_app, **opts) if flavor == "wsgi" else reguard.asgi(asgi_app, **opts)
+    mw = invarity.wsgi(wsgi_app, **opts) if flavor == "wsgi" else invarity.asgi(asgi_app, **opts)
     call = call_wsgi if flavor == "wsgi" else call_asgi
     call(mw, "GET", "/api/x", {"cookie": case["cookie"]})  # summarized...
     mw.flush()  # ...and the collector's reply to that batch absorbed
@@ -634,15 +634,15 @@ WH = V["webhookSignature"]
 @pytest.mark.parametrize("as_bytes", [False, True], ids=["str", "bytes"])
 @pytest.mark.parametrize("case", WH["cases"], ids=_ids(WH["cases"], "name"))
 def test_webhook_signature(case: Dict[str, Any], as_bytes: bool, monkeypatch: Any) -> None:
-    monkeypatch.delenv("REGUARD_WEBHOOK_SECRET", raising=False)  # a null secret is a missing one
+    monkeypatch.delenv("INVARITY_WEBHOOK_SECRET", raising=False)  # a null secret is a missing one
     options: Dict[str, Any] = {"now": case["now"]}
     if "tolerance" in case:
         options["tolerance"] = case["tolerance"]
     payload = case["payload"].encode("utf-8") if as_bytes else case["payload"]
     try:
-        event = reguard.verify_webhook(payload, case["header"], case["secret"], **options)
+        event = invarity.verify_webhook(payload, case["header"], case["secret"], **options)
         got: Dict[str, Any] = {"ok": True, "id": event["id"]}
-    except reguard.WebhookError as e:
+    except invarity.WebhookError as e:
         got = {"ok": False, "code": e.code}
     assert got == case["out"]
 
@@ -650,8 +650,8 @@ def test_webhook_signature(case: Dict[str, Any], as_bytes: bool, monkeypatch: An
 def test_sign_webhook_makes_the_vector_headers() -> None:
     valid, rotation = WH["cases"][0], WH["cases"][1]
     t = int(valid["header"].split(",")[0][2:])
-    assert reguard.testing.sign_webhook(WH["secret"], valid["payload"], timestamp=t) == valid["header"]
-    assert reguard.testing.sign_webhook([WH["secret"], WH["previous"]], rotation["payload"], t) == rotation["header"]
+    assert invarity.testing.sign_webhook(WH["secret"], valid["payload"], timestamp=t) == valid["header"]
+    assert invarity.testing.sign_webhook([WH["secret"], WH["previous"]], rotation["payload"], t) == rotation["header"]
 
 
 @covers("apiRequests")
@@ -665,14 +665,14 @@ def test_api_requests(case: Dict[str, Any]) -> None:
         reply = {"visitor": {"id": case["args"].get("id"), "caught": False}} if case["call"] == "visitor" else {"events": [], "next": None, "hasMore": False}
         return 200, [("content-type", "application/json")], json.dumps(reply).encode()
 
-    client = reguard.Client(key=KEY, collector=case["collector"], transport=transport)
+    client = invarity.Client(key=KEY, collector=case["collector"], transport=transport)
     try:
         if case["call"] == "visitor":
             client.visitor(case["args"]["id"])
         else:
             client.events(**case["args"])
         got: Dict[str, Any] = {"request": {"url": seen[0]["url"], "authorization": seen[0]["authorization"]} if seen else None}
-    except reguard.ApiError as e:
+    except invarity.ApiError as e:
         got = {"request": seen[0] if seen else None, "error": e.status}
     assert got == case["out"]
     assert all(c["method"] == "GET" and c["body"] is None for c in seen)

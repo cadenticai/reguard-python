@@ -30,6 +30,9 @@ __all__ = [
     "ParsedSiteKey",
     "parse_site_key",
     "format_site_key",
+    "SITE_TAG_HEADER",
+    "VISITOR_HEADER",
+    "is_reserved_header",
     "cookie_value",
     "verify_verdict",
     "sign_verdict",
@@ -74,6 +77,7 @@ __all__ = [
     "is_source_map_path",
     "is_visitor_id",
     "WEBHOOK_SIGNATURE_HEADER",
+    "LEGACY_WEBHOOK_SIGNATURE_HEADER",
     "WEBHOOK_TOLERANCE_SECONDS",
     "WebhookError",
     "WebhookErrorCode",
@@ -130,10 +134,13 @@ def keyed_hash(secret: str) -> Callable[[str], str]:
 
 
 # ---------------------------------------------------------------------------------------------
-# Site keys: rgk.<siteId>.v<version>.<secret>
+# Site keys: ivk.<siteId>.v<version>.<secret>. The same key spelled rgk.… (before 0.15, when Invarity
+# was Reguard) parses the same, and bare secrets (the format before v0.4) still parse, without a site.
 # ---------------------------------------------------------------------------------------------
 
-SITE_KEY_PREFIX = "rgk"
+SITE_KEY_PREFIX = "ivk"
+LEGACY_SITE_KEY_PREFIX = "rgk"
+"""The prefix keys had before 0.15: the same key, still accepted everywhere."""
 _KEY_SECRET = re.compile(r"[\w-]+", re.ASCII)
 _KEY_VERSION = re.compile(r"v(\d+)", re.ASCII)
 
@@ -167,7 +174,7 @@ def parse_site_key(key: Optional[str]) -> Optional[ParsedSiteKey]:
     k = js_trim(key or "")
     if not k:
         return None
-    if not k.startswith(SITE_KEY_PREFIX + "."):
+    if not k.startswith(SITE_KEY_PREFIX + ".") and not k.startswith(LEGACY_SITE_KEY_PREFIX + "."):
         return ParsedSiteKey(k) if _KEY_SECRET.fullmatch(k) else None
     parts = k.split(".")
     if len(parts) < 4:
@@ -178,6 +185,17 @@ def parse_site_key(key: Optional[str]) -> Optional[ParsedSiteKey]:
     if not version or not site or not _KEY_SECRET.fullmatch(secret):
         return None
     return ParsedSiteKey(secret, site, int(version.group(1)))
+
+
+# Headers a site's own server adds when it passes /_s/* on: the site tag and the visitor's keyed hash,
+# both signed with the site key. Servers on 0.14 and older send them as x-reguard-*.
+SITE_TAG_HEADER = "x-invarity-site"
+VISITOR_HEADER = "x-invarity-visitor"
+
+
+def is_reserved_header(name: str) -> bool:
+    """A header only a site's server may set (a lower-case name): never passed on from a visitor, in either spelling."""
+    return name.startswith("x-invarity-") or name.startswith("x-reguard-")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -276,12 +294,12 @@ _VISITOR_ID = re.compile(r"vis_[\w-]{22}", re.ASCII)
 
 
 def is_visitor_id(v: Any) -> bool:
-    """A visitor id as Reguard issues them (collector 0.9+): ``vis_`` followed by 22 characters."""
+    """A visitor id as Invarity issues them (collector 0.9+): ``vis_`` followed by 22 characters."""
     return isinstance(v, str) and _VISITOR_ID.fullmatch(v) is not None
 
 
 # ---------------------------------------------------------------------------------------------
-# collect: what a site lets Reguard receive
+# collect: what a site lets Invarity receive
 # ---------------------------------------------------------------------------------------------
 
 PAGES = ("masked", "hashed", "off")
@@ -1531,12 +1549,15 @@ def is_source_map_path(p: CanonicalPath) -> bool:
 # ---------------------------------------------------------------------------------------------
 # Webhook signatures (collector 0.9): every delivery carries
 #
-#   Reguard-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
+#   Invarity-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
 #
-# with one v1 per signing secret in use (two for a day after the secret is rotated).
+# with one v1 per signing secret in use (two for a day after the secret is rotated). Deliveries also
+# carry the same value as Reguard-Signature, for endpoints written before 0.15.
 # ---------------------------------------------------------------------------------------------
 
-WEBHOOK_SIGNATURE_HEADER = "reguard-signature"
+WEBHOOK_SIGNATURE_HEADER = "invarity-signature"
+LEGACY_WEBHOOK_SIGNATURE_HEADER = "reguard-signature"
+"""The header's name before 0.15 (when Invarity was Reguard): every delivery still carries it."""
 WEBHOOK_TOLERANCE_SECONDS = 300
 """How far a delivery's timestamp may be from now, in seconds (replayed deliveries are refused)."""
 
@@ -1625,12 +1646,12 @@ def verify_webhook_signature(
     exactly as received: parsed and re-serialized JSON no longer matches.
     """
     if not secret:
-        raise WebhookError("missing_secret", "No webhook signing secret: pass it, or set REGUARD_WEBHOOK_SECRET.")
+        raise WebhookError("missing_secret", "No webhook signing secret: pass it, or set INVARITY_WEBHOOK_SECRET.")
     if not header:
-        raise WebhookError("missing_signature", "No Reguard-Signature header on this request.")
+        raise WebhookError("missing_signature", "No Invarity-Signature header on this request.")
     parsed = parse_webhook_signature(header)
     if parsed is None:
-        raise WebhookError("malformed_signature", "The Reguard-Signature header isn't in the form t=…,v1=….")
+        raise WebhookError("malformed_signature", "The Invarity-Signature header isn't in the form t=…,v1=….")
     t, signatures = parsed
     allowed = WEBHOOK_TOLERANCE_SECONDS if tolerance is None else tolerance
     at = math.floor(time.time()) if now is None else now

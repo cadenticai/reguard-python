@@ -1,12 +1,12 @@
 """
-Where the middlewares leave their results, and how ``reguard.verdict()`` / ``reguard.decision()`` find
+Where the middlewares leave their results, and how ``invarity.verdict()`` / ``invarity.decision()`` find
 them again from whatever request object a framework hands you.
 
-- WSGI: ``environ["reguard.verdict"]`` and ``environ["reguard.decision"]`` (Flask ``request.environ``,
+- WSGI: ``environ["invarity.verdict"]`` and ``environ["invarity.decision"]`` (Flask ``request.environ``,
   Django ``request.META``, Falcon ``req.env``, Pyramid, Bottle).
-- ASGI: ``scope["reguard"]``, ``scope["reguard.decision"]``, and ``scope["state"]["reguard"]`` /
-  ``["reguard_decision"]`` (Starlette and FastAPI: ``request.state.reguard``).
-- Django middleware: ``request.reguard`` and ``request.reguard_decision``.
+- ASGI: ``scope["invarity"]``, ``scope["invarity.decision"]``, and ``scope["state"]["invarity"]`` /
+  ``["invarity_decision"]`` (Starlette and FastAPI: ``request.state.invarity``).
+- Django middleware: ``request.invarity`` and ``request.invarity_decision``.
 """
 from __future__ import annotations
 
@@ -14,12 +14,12 @@ from typing import Any, Mapping, Optional, Tuple
 
 from ._engine import Decision, Verdict
 
-VERDICT_KEY = "reguard.verdict"
-DECISION_KEY = "reguard.decision"
-SCOPE_VERDICT_KEY = "reguard"
-SCOPE_DECISION_KEY = "reguard.decision"
-STATE_VERDICT_KEY = "reguard"
-STATE_DECISION_KEY = "reguard_decision"
+VERDICT_KEY = "invarity.verdict"
+DECISION_KEY = "invarity.decision"
+SCOPE_VERDICT_KEY = "invarity"
+SCOPE_DECISION_KEY = "invarity.decision"
+STATE_VERDICT_KEY = "invarity"
+STATE_DECISION_KEY = "invarity_decision"
 
 _MISSING = object()
 
@@ -52,7 +52,7 @@ def _find(obj: Any, keys: Tuple[str, str, str], attr: str, kind: type) -> Any:
     if isinstance(obj, Mapping):
         v = _from_mapping(obj, keys, kind)
         return None if v is _MISSING else v
-    direct = _attr(obj, attr)  # Django: request.reguard
+    direct = _attr(obj, attr)  # Django: request.invarity
     if isinstance(direct, kind):
         return direct
     for name in ("environ", "META", "scope", "env"):  # Flask/Werkzeug, Django, Starlette/Falcon ASGI, Falcon WSGI
@@ -75,14 +75,14 @@ def _find(obj: Any, keys: Tuple[str, str, str], attr: str, kind: type) -> Any:
 
 def verdict_of(obj: Any) -> Optional[Verdict]:
     """The visitor's verified verdict from any request object, environ or scope; None when there is none."""
-    return _find(obj, (VERDICT_KEY, SCOPE_VERDICT_KEY, STATE_VERDICT_KEY), "reguard", Verdict)  # type: ignore[no-any-return]
+    return _find(obj, (VERDICT_KEY, SCOPE_VERDICT_KEY, STATE_VERDICT_KEY), "invarity", Verdict)  # type: ignore[no-any-return]
 
 
 def decision_of(obj: Any) -> Optional[Decision]:
-    """What Reguard decided in a dry run, from any request object, environ or scope; None when nothing."""
-    return _find(obj, (DECISION_KEY, SCOPE_DECISION_KEY, STATE_DECISION_KEY), "reguard_decision", Decision)  # type: ignore[no-any-return]
+    """What Invarity decided in a dry run, from any request object, environ or scope; None when nothing."""
+    return _find(obj, (DECISION_KEY, SCOPE_DECISION_KEY, STATE_DECISION_KEY), "invarity_decision", Decision)  # type: ignore[no-any-return]
 
 
 def has_verdict_slot(scope: Mapping[str, Any]) -> bool:
-    """Whether a reguard middleware saw this ASGI scope (it always sets the slot, None included)."""
+    """Whether an invarity middleware saw this ASGI scope (it always sets the slot, None included)."""
     return SCOPE_VERDICT_KEY in scope

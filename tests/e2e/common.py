@@ -1,6 +1,6 @@
 """
 Shared by the end-to-end apps (verify/sdk-python-e2e.ts drives them in headless Chrome against a
-local collector). Each app reads REGUARD_KEY and REGUARD_COLLECTOR from the environment, serves the
+local collector). Each app reads INVARITY_KEY and INVARITY_COLLECTOR from the environment, serves the
 same routes and prints "READY <port>" once it listens.
 """
 from __future__ import annotations
@@ -13,9 +13,9 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src"))
 
-import reguard  # noqa: E402,F401  (the apps import it from here)
-from reguard._engine import HttpTransport  # noqa: E402
-from reguard._shared import cookie_value, verify_verdict  # noqa: E402
+import invarity  # noqa: E402,F401  (the apps import it from here)
+from invarity._engine import HttpTransport  # noqa: E402
+from invarity._shared import cookie_value, verify_verdict  # noqa: E402
 
 PAGE = b"<!doctype html><html><head><title>e2e</title></head><body><a href='/next'>next</a></body></html>"
 

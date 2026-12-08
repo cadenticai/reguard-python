@@ -1,10 +1,10 @@
 """
-The visitors API and webhooks (reguard 0.9; packages/node/src/api.ts). Standard library only.
+The visitors API and webhooks (0.9; packages/node/src/api.ts). Standard library only.
 
-    import reguard
+    import invarity
 
-    client = reguard.Client()                              # REGUARD_KEY from the environment
-    v = client.visitor(reguard.verdict(request).visitor)   # the id from the visitor's signed verdict
+    client = invarity.Client()                             # INVARITY_KEY from the environment
+    v = client.visitor(invarity.verdict(request).visitor)  # the id from the visitor's signed verdict
     if v["caught"]:
         ...
 
@@ -17,7 +17,7 @@ The visitors API and webhooks (reguard 0.9; packages/node/src/api.ts). Standard 
         if not page["hasMore"]:
             break
 
-    event = reguard.verify_webhook(request.get_data(), request.headers.get("Reguard-Signature"))  # REGUARD_WEBHOOK_SECRET
+    event = invarity.verify_webhook(request.get_data(), request.headers.get("Invarity-Signature"))  # INVARITY_WEBHOOK_SECRET
 
 Objects come back exactly as the HTTP API (and webhooks) send them, camelCase keys included; the
 TypedDicts below describe them. Calls block for at most ``timeout`` seconds: in async code, run them
@@ -26,11 +26,10 @@ in a thread (``await asyncio.to_thread(client.visitor, vid)``).
 from __future__ import annotations
 
 import json
-import os
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple, TypedDict, Union, cast
 
 from ._config import ConfigError, Label, Stage, Transport, _check_collector, _check_function, _check_number, _check_string
-from ._engine import HttpTransport, _key_shape, collector_base
+from ._engine import HttpTransport, _key_shape, collector_base, env_value
 from ._health import describe
 from ._shared import (
     WEBHOOK_TOLERANCE_SECONDS,
@@ -118,7 +117,7 @@ class VisitorCounts(TypedDict):
 
 
 class VisitorStatus(TypedDict):
-    """What Reguard knows about a visitor. ``caught`` is False for clean visitors and unknown ids alike."""
+    """What Invarity knows about a visitor. ``caught`` is False for clean visitors and unknown ids alike."""
 
     id: str
     caught: bool
@@ -174,7 +173,7 @@ class EventsPage(TypedDict):
 
 class ApiError(Exception):
     """
-    A call to Reguard's API that didn't work. ``status`` is the HTTP status Reguard answered with, 400
+    A call to Invarity's API that didn't work. ``status`` is the HTTP status Invarity answered with, 400
     for an id that isn't a visitor id (refused before any request), or 0 when there was no answer
     (unreachable, timed out) or no key.
     """
@@ -188,7 +187,7 @@ class ApiError(Exception):
         return (type(self), (self.status, self.message))
 
 
-_NO_KEY = "No site key: pass key= or set REGUARD_KEY."
+_NO_KEY = "No site key: pass key= or set INVARITY_KEY."
 # application/x-www-form-urlencoded as URLSearchParams writes it: these bytes as they are, a space as +.
 _FORM_SAFE = frozenset(b"*-._0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
 
@@ -210,11 +209,11 @@ def _parse(text: str) -> Any:
 
 class Client:
     """
-    Reguard's visitors API, with your site key: a visitor by the id in its verdict, and the event feed
+    Invarity's visitors API, with your site key: a visitor by the id in its verdict, and the event feed
     (the events webhooks deliver), for polling instead of receiving them.
 
-    - key: your site key (``rgk.…``). Default: the REGUARD_KEY environment variable.
-    - collector: where Reguard answers. Default: REGUARD_COLLECTOR, then https://api.reguard.site.
+    - key: your site key (``ivk.…``). Default: the INVARITY_KEY environment variable.
+    - collector: where Invarity answers. Default: INVARITY_COLLECTOR, then https://api.invarity.io.
     - timeout: seconds for each call, as a whole (0.1-120, default 10).
     - transport: a custom HTTP sender, ``(method, url, headers, body) -> (status, headers, body)``.
 
@@ -224,8 +223,8 @@ class Client:
 
     def __init__(self, key: Optional[str] = None, collector: Optional[str] = None, timeout: float = 10, transport: Optional[Transport] = None) -> None:
         given = _check_string(key, "key")
-        # An empty key counts as unset (as in Node and Go): REGUARD_KEY is used.
-        raw = given if given and js_trim(given) else os.environ.get("REGUARD_KEY")
+        # An empty key counts as unset (as in Node and Go): INVARITY_KEY is used.
+        raw = given if given and js_trim(given) else env_value("INVARITY_KEY")
         given = given if given and js_trim(given) else None
         k = js_trim(raw) if raw else ""
         parsed = parse_site_key(k)
@@ -236,9 +235,9 @@ class Client:
             self._key, self._site = k, parsed.site
         elif k:
             if given is not None:
-                raise ConfigError("key", "invalid_value", f"must be a site key like rgk.<site>.v<n>.… (got {_key_shape(k)})")
-            self._problem = f"REGUARD_KEY isn't a site key (expected rgk.<site>.v<n>.…; got {_key_shape(k)})."
-        self._base = collector_base(_check_collector(collector) if collector else os.environ.get("REGUARD_COLLECTOR"))
+                raise ConfigError("key", "invalid_value", f"must be a site key like ivk.<site>.v<n>.… (got {_key_shape(k)})")
+            self._problem = f"INVARITY_KEY isn't a site key (expected ivk.<site>.v<n>.…; got {_key_shape(k)})."
+        self._base = collector_base(_check_collector(collector) if collector else env_value("INVARITY_COLLECTOR"))
         seconds = _check_number(timeout, "timeout", 0.1, 120, False, " seconds")
         self._timeout = 10.0 if seconds is None else float(seconds)
         custom = _check_function(transport, "transport")
@@ -246,9 +245,9 @@ class Client:
 
     def visitor(self, id: str) -> VisitorStatus:
         """
-        What Reguard knows about a visitor, by the id in its signed verdict (``verdict.visitor``):
+        What Invarity knows about a visitor, by the id in its signed verdict (``verdict.visitor``):
         ``caught`` is False for clean visitors and unknown ids alike. An id that isn't one (``vis_``
-        followed by 22 characters) raises ApiError (status 400) without calling Reguard.
+        followed by 22 characters) raises ApiError (status 400) without calling Invarity.
         """
         if not is_visitor_id(id):
             raise ApiError(400, "Not a visitor id: they look like vis_ followed by 22 characters.")
@@ -257,13 +256,13 @@ class Client:
     def events(self, after: Optional[str] = None, limit: Optional[int] = None, types: Union[Sequence[EventType], EventType, None] = None) -> EventsPage:
         """
         The event feed, oldest first: the events after ``after`` (an ``evt_…`` id: pass the last page's
-        ``next``), at most ``limit`` of them (Reguard's default 50, up to 100), only of ``types`` when
+        ``next``), at most ``limit`` of them (Invarity's default 50, up to 100), only of ``types`` when
         given. ``hasMore``: more are waiting, ask again now.
         """
         query: List[Tuple[str, str]] = []
         if after:
             query.append(("after", str(after)))
-        # Only a positive whole number is sent (Reguard's default applies otherwise), as in Node and Go.
+        # Only a positive whole number is sent (Invarity's default applies otherwise), as in Node and Go.
         if isinstance(limit, (int, float)) and not isinstance(limit, bool) and limit > 0 and float(limit).is_integer():
             query.append(("limit", str(int(limit))))
         wanted = [types] if isinstance(types, str) else list(types or ())
@@ -278,7 +277,7 @@ class Client:
         try:
             status, _, data = self._transport("GET", self._base + path, {"authorization": f"Bearer {self._key}", "accept": "application/json"}, None)
         except Exception as e:
-            raise ApiError(0, f"Reguard's API can't be reached: {describe(e)}") from e
+            raise ApiError(0, f"Invarity's API can't be reached: {describe(e)}") from e
         try:
             body = _parse(_decode(data)) if data else None
         except (ValueError, RecursionError):
@@ -286,11 +285,11 @@ class Client:
         answer: Dict[str, Any] = body if isinstance(body, dict) else {}
         if not 200 <= status < 300:
             error = answer.get("error")
-            raise ApiError(status, error if isinstance(error, str) and error else f"Reguard's API answered {status}")
+            raise ApiError(status, error if isinstance(error, str) and error else f"Invarity's API answered {status}")
         return answer
 
     def __repr__(self) -> str:  # never shows the key
-        return f"reguard.Client(site={self._site!r}, collector={self._base!r})"
+        return f"invarity.Client(site={self._site!r}, collector={self._base!r})"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -318,19 +317,20 @@ def verify_webhook(
     """
     The event in a webhook delivery, once its signature checks out. Pass the raw request body exactly
     as received (Flask: ``request.get_data()``; Django: ``request.body``; Starlette: ``await
-    request.body()``), the Reguard-Signature header, and the endpoint's signing secret (default:
-    REGUARD_WEBHOOK_SECRET).
+    request.body()``), the Invarity-Signature header, and the endpoint's signing secret (default:
+    INVARITY_WEBHOOK_SECRET). Every delivery carries the same value as Reguard-Signature too, for
+    code written before 0.15.
 
     Raises WebhookError otherwise, its ``code`` one of missing_secret, missing_signature,
     malformed_signature, expired (signed more than ``tolerance`` seconds from ``now``, in epoch seconds,
     default the current time; a tolerance of 0 skips this check), bad_signature, bad_payload.
     """
-    secret = secret or os.environ.get("REGUARD_WEBHOOK_SECRET")
+    secret = secret or env_value("INVARITY_WEBHOOK_SECRET")
     verify_webhook_signature(payload, _header_value(signature), secret, tolerance, now)
     try:
         event = _parse(payload if isinstance(payload, str) else _decode(bytes(payload)))
     except (ValueError, RecursionError):
         raise WebhookError("bad_payload", "The body isn't JSON (a Slack or Discord URL gets messages, not events).") from None
     if not isinstance(event, dict) or not isinstance(event.get("id"), str) or not isinstance(event.get("type"), str):
-        raise WebhookError("bad_payload", "The body isn't a Reguard event.")
+        raise WebhookError("bad_payload", "The body isn't an Invarity event.")
     return cast(Event, event)

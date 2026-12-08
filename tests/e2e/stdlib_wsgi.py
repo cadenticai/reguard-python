@@ -1,18 +1,18 @@
-"""A plain WSGI app on the standard library's wsgiref (threaded), behind reguard.wsgi()."""
+"""A plain WSGI app on the standard library's wsgiref (threaded), behind invarity.wsgi()."""
 from __future__ import annotations
 
 from socketserver import ThreadingMixIn
 from typing import Any, Dict, Iterable
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
-from common import OPTIONS, PAGE, forged_json, ready, reguard, stats_json, verdict_json
+from common import OPTIONS, PAGE, forged_json, invarity, ready, stats_json, verdict_json
 
 
 def app(environ: Dict[str, Any], start_response: Any) -> Iterable[bytes]:
     path = environ["PATH_INFO"]
     ct = "application/json"
     if path == "/api/verdict":
-        body = verdict_json(reguard.verdict(environ))
+        body = verdict_json(invarity.verdict(environ))
     elif path == "/api/verdict-forged":
         body = forged_json(environ.get("HTTP_COOKIE"))
     elif path == "/api/items":
@@ -34,6 +34,6 @@ class Quiet(WSGIRequestHandler):
         pass
 
 
-httpd = make_server("127.0.0.1", 0, reguard.wsgi(app, **OPTIONS), server_class=Server, handler_class=Quiet)
+httpd = make_server("127.0.0.1", 0, invarity.wsgi(app, **OPTIONS), server_class=Server, handler_class=Quiet)
 ready(httpd.server_port)
 httpd.serve_forever()

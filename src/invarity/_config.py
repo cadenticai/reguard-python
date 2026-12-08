@@ -1,9 +1,9 @@
 """
-Options, checked at startup (packages/node/src/config.ts). A mistake raises ``reguard.ConfigError``
+Options, checked at startup (packages/node/src/config.ts). A mistake raises ``invarity.ConfigError``
 with the option's Python path and a stable code, so a typo can never quietly switch protection off.
 The same inputs give the same codes in Node and Go (sdks/conformance/vectors.json, configErrors).
 
-The TypedDicts below describe every option for editors and type checkers (``reguard.Options``).
+The TypedDicts below describe every option for editors and type checkers (``invarity.Options``).
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ Label = Literal["reverse_engineering", "automated_exploration", "unauthorized_ex
 Stage = Literal["candidate", "alert", "enforce"]
 """How far the rule behind a claim has been validated (candidate: still on trial)."""
 Reason = Literal["flagged", "flagged_server", "require", "pace"]
-"""Why Reguard answered for the app (or, in a dry run, would have)."""
+"""Why Invarity answered for the app (or, in a dry run, would have)."""
 PagesMode = Literal["masked", "hashed", "off"]
 AddressesMode = Literal["hashed", "off"]
 SourceMapPolicy = Literal["deny", "allow"]
@@ -92,7 +92,7 @@ class CollectOptions(TypedDict, total=False):
     requests: bool
     """Request summaries from your server (default True)."""
     skip: Union[List[str], str]
-    """Pages Reguard never runs on or reports, e.g. ["/account/*"]."""
+    """Pages Invarity never runs on or reports, e.g. ["/account/*"]."""
 
 
 class BlockOptions(TypedDict, total=False):
@@ -118,7 +118,7 @@ class BlockOptions(TypedDict, total=False):
     on_block: Callable[["Decision", Any], None]
     """``on_block(decision, request)``: called for every block, and in a dry run for every would-be block."""
     require: List[str]
-    """Routes that need a live Reguard page (a fresh verdict), e.g. ["/api/*"]."""
+    """Routes that need a live Invarity page (a fresh verdict), e.g. ["/api/*"]."""
     require_max_age: float
     """Seconds a verdict counts as fresh on require routes (1-600, default 60)."""
     require_grace: float
@@ -136,18 +136,18 @@ class BlockOptions(TypedDict, total=False):
 
 
 class Options(TypedDict, total=False):
-    """Every option of ``reguard.wsgi()``, ``reguard.asgi()`` and ``settings.REGUARD``."""
+    """Every option of ``invarity.wsgi()``, ``invarity.asgi()`` and ``settings.INVARITY``."""
 
     key: str
-    """Your site key (``rgk.…``). Default: the REGUARD_KEY environment variable."""
+    """Your site key (``ivk.…``). Default: the INVARITY_KEY environment variable."""
     previous_key: str
-    """The key you rotated away from, while visitors still hold its verdicts. Default: REGUARD_KEY_PREVIOUS."""
+    """The key you rotated away from, while visitors still hold its verdicts. Default: INVARITY_KEY_PREVIOUS."""
     collector: str
-    """Where Reguard answers. Default: REGUARD_COLLECTOR or https://api.reguard.site."""
+    """Where Invarity answers. Default: INVARITY_COLLECTOR or https://api.invarity.io."""
     inject: bool
     """Add the script tag to HTML pages (default True)."""
     block: Union[bool, BlockOptions]
-    """Answer flagged visitors for you (default False: you decide, with reguard.verdict())."""
+    """Answer flagged visitors for you (default False: you decide, with invarity.verdict())."""
     source_maps: SourceMapPolicy
     """"deny" answers 404 for *.map (default while block enforces anything) or "allow"."""
     ignore: List[str]
@@ -155,23 +155,23 @@ class Options(TypedDict, total=False):
     ignore_if: Callable[[Any], bool]
     """``ignore_if(request) -> bool``: requests never summarized, decided per request."""
     collect: CollectOptions
-    """What Reguard receives, from your server and from the browser."""
+    """What Invarity receives, from your server and from the browser."""
     watch_sessionless: bool
     """Summarize cookieless requests worth watching (default True)."""
     client_ip: Union[ClientIpMode, Callable[[Any], Optional[str]]]
     """How to find the visitor's address: "auto" (default), "socket", {"header"}, {"hops"}, {"proxies"} or a function."""
     cookie_domain: str
-    """A parent domain for Reguard's cookies (e.g. "example.com")."""
+    """A parent domain for Invarity's cookies (e.g. "example.com")."""
     debug: bool
-    """Log the setup at startup and each decision. Default: REGUARD_DEBUG=1."""
+    """Log the setup at startup and each decision. Default: INVARITY_DEBUG=1."""
     logger: Union[logging.Logger, logging.LoggerAdapter, Literal[False]]
-    """Where Reguard logs (default logging.getLogger("reguard"); False for silence)."""
+    """Where Invarity logs (default logging.getLogger("invarity"); False for silence)."""
     timeout: float
-    """Seconds for each call to Reguard: summaries and /_s/* (0.1-120, default 10)."""
+    """Seconds for each call to Invarity: summaries and /_s/* (0.1-120, default 10)."""
     transport: Transport
     """A custom HTTP sender (advanced). It may decode what it receives, so /_s/* answers through it go out uncompressed."""
     on_error: Callable[[BaseException], None]
-    """Called with errors Reguard swallowed (it never raises into your app)."""
+    """Called with errors Invarity swallowed (it never raises into your app)."""
     flush_interval: float
     """Seconds between summary batches (0.01-3600, default 2)."""
 
@@ -183,7 +183,7 @@ class Options(TypedDict, total=False):
 
 class ConfigError(ValueError):
     """
-    Raised at startup for an option Reguard can't use. ``option`` is its path (e.g.
+    Raised at startup for an option Invarity can't use. ``option`` is its path (e.g.
     "block.min_stage") and ``code`` one of unknown_option, removed_option, invalid_type,
     invalid_value, empty_list, out_of_range.
     """
@@ -373,7 +373,7 @@ _DOMAIN = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-
 
 
 def _check_cookie_domain(v: Any, option: str = "cookie_domain") -> Optional[str]:
-    """A parent domain for Reguard's cookies ("example.com" or ".example.com"), normalized without the dot."""
+    """A parent domain for Invarity's cookies ("example.com" or ".example.com"), normalized without the dot."""
     s = _check_string(v, option)
     if s is None:
         return None

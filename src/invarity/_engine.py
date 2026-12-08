@@ -1,5 +1,5 @@
 """
-The framework-neutral middleware engine: everything reguard() does in Node (packages/node/src/index.ts
+The framework-neutral middleware engine: everything invarity() does in Node (packages/node/src/index.ts
 and core.ts), minus the HTTP plumbing, which lives in _wsgi.py, _asgi.py and django.py.
 
 Per request, ``Engine.handle`` decides in the same order as the Node middleware: the visitor's address
@@ -40,7 +40,9 @@ from ._shared import (
     BENIGN_TOOL_FAMILIES,
     MAX_VERDICT_SIGNATURES,
     SESSION_COOKIE,
+    SITE_TAG_HEADER,
     VERDICT_COOKIE,
+    VISITOR_HEADER,
     Allowance,
     CanonicalPath,
     CollectSettings,
@@ -56,6 +58,7 @@ from ._shared import (
     detect_platform,
     is_api_like,
     is_public_ip,
+    is_reserved_header,
     is_source_map_path,
     is_speculative_headers,
     is_visitor_id,
@@ -82,7 +85,7 @@ from ._shared import (
 if TYPE_CHECKING:
     from ._api import Client
 
-DEFAULT_COLLECTOR = "https://api.reguard.site"
+DEFAULT_COLLECTOR = "https://api.invarity.io"
 PREFIX = "/_s"
 VERDICT_TTL_MS = 10 * 60_000
 SCAN_LIMIT = 64 * 1024
@@ -101,7 +104,7 @@ PaceKind = Literal["document", "api", "notfound"]
 HealthState = Literal["ok", "failing", "rejected", "paused"]
 Answer = Tuple[int, List[Tuple[str, str]], bytes]
 
-# Never passed to Reguard: connection-level headers, and the visitor's credentials for your site.
+# Never passed to Invarity: connection-level headers, and the visitor's credentials for your site.
 # Accept-Encoding goes only through the built-in transport, which hands the answer over as it came
 # (see Engine.proxy).
 NOT_FORWARDED = frozenset(
@@ -122,13 +125,13 @@ NOT_FORWARDED = frozenset(
         "authorization",
     ]
 )
-# Dropped from Reguard's answers on /_s/*: Set-Cookie is passed on separately (every one of them), the
+# Dropped from Invarity's answers on /_s/*: Set-Cookie is passed on separately (every one of them), the
 # length is counted again, and Date and Server are your server's to send (Werkzeug, uvicorn, gunicorn
 # add their own: passed on, they went out twice). WSGI servers also refuse hop-by-hop headers from the app.
 STRIP_FROM_RESPONSE = frozenset(
     ["content-length", "transfer-encoding", "connection", "keep-alive", "set-cookie", "proxy-authenticate", "proxy-authorization", "te", "trailer", "trailers", "upgrade", "date", "server"]
 )
-# Headers that carry the visitor's address or where it is: never passed to Reguard.
+# Headers that carry the visitor's address or where it is: never passed to Invarity.
 ADDRESS_HEADER = re.compile(
     r"^(?:x-forwarded-for|forwarded|x-real-ip|x-original-forwarded-for|x-envoy-external-address|x-nf-client-connection-ip|x-vercel-forwarded-for|x-vercel-proxied-for|fly-client-ip)\Z"
     r"|client-?ip|connecting-ip|^cf-ip|^cf-(?:region|metro|postal|timezone)|^x-vercel-ip-|^cloudfront-viewer-|^x-appengine-(?:user-ip|city|country|region)"
@@ -167,8 +170,20 @@ def collector_base(collector: Optional[str]) -> str:
     return re.sub(r"/_s\Z", "", c)
 
 
-def is_reguard_path(path: str) -> bool:
-    """Reguard's own paths (the script and its reports) are never blocked."""
+def env_value(name: str, env: Optional[Mapping[str, str]] = None) -> Optional[str]:
+    """
+    An environment variable. INVARITY_* falls back to its name before 0.15 (REGUARD_*) when it is unset
+    or empty, so a server set up before the rename keeps working.
+    """
+    e = os.environ if env is None else env
+    value = e.get(name)
+    if value or not name.startswith("INVARITY_"):
+        return value
+    return e.get("REGUARD_" + name[len("INVARITY_") :]) or value
+
+
+def is_invarity_path(path: str) -> bool:
+    """Invarity's own paths (the script and its reports) are never blocked."""
     return path == PREFIX or path.startswith(PREFIX + "/")
 
 
@@ -196,6 +211,7 @@ def browser_headers(get: Callable[[str], Optional[str]]) -> Dict[str, Any]:
 
 def key_fingerprint(secret: str) -> str:
     """A short public fingerprint of a key's secret: safe to log and to compare with the dashboard."""
+    # The label is the one from before 0.15 (when Invarity was Reguard): a key keeps its fingerprint.
     return b64url(hashlib.sha256(utf8(f"reguard-key:{secret}")).digest())[:8]
 
 
@@ -250,11 +266,11 @@ def _claim(c: Any) -> Claim:
 @dataclass(frozen=True)
 class Verdict:
     """
-    What Reguard concluded about the visitor, verified with your site key. ``source`` says where the
+    What Invarity concluded about the visitor, verified with your site key. ``source`` says where the
     claims came from: the visitor's browser (a signed cookie), your server's summaries (claims the
     collector pushed back), or both. ``visitor`` is the visitor's id (``vis_…``; collector 0.9+, None
-    from older ones): stable across its page loads and signed by Reguard. Look it up with
-    ``reguard.Client().visitor(id)``, or match it to webhook events.
+    from older ones): stable across its page loads and signed by Invarity. Look it up with
+    ``invarity.Client().visitor(id)``, or match it to webhook events.
     """
 
     sid: str
@@ -291,7 +307,7 @@ class Verdict:
 @dataclass(frozen=True)
 class Decision:
     """
-    Why Reguard answered for the app (or, in a dry run, would have). ``status`` and ``retry_after``
+    Why Invarity answered for the app (or, in a dry run, would have). ``status`` and ``retry_after``
     are what it answers (or would answer) with (a Retry-After header goes only with 429 or 503);
     ``path`` is the decoded request path and ``client_ip`` the visitor's address as resolved (see
     ``client_ip``).
@@ -358,11 +374,11 @@ def looks_current(site: str, cookie_header: Optional[str], now: Optional[float] 
 
 
 # ---------------------------------------------------------------------------------------------
-# The answers Reguard gives in the app's place
+# The answers Invarity gives in the app's place
 # ---------------------------------------------------------------------------------------------
 
 
-ANSWER_CODES: Dict[str, str] = {"flagged": "reguard.blocked", "flagged_server": "reguard.blocked", "require": "reguard.require", "pace": "reguard.pace"}
+ANSWER_CODES: Dict[str, str] = {"flagged": "invarity.blocked", "flagged_server": "invarity.blocked", "require": "invarity.require", "pace": "invarity.pace"}
 RETRY_AFTER: Dict[str, int] = {"flagged": 120, "flagged_server": 120, "require": 5, "pace": 2}
 
 
@@ -440,7 +456,7 @@ _MESSAGES: Dict[str, str] = {
 def default_answer(reason: str, wants_html: bool, ctx: Optional[AnswerContext] = None) -> DefaultAnswer:
     """
     The default answer for a decision: a short page for page loads, JSON with a stable ``code``
-    otherwise. It speaks for the site (its host, never Reguard's name), and a blocked visitor gets
+    otherwise. It speaks for the site (its host, never Invarity's name), and a blocked visitor gets
     a reference (the visitor id) to send the site's team, who look it up and can unblock it.
     """
     c: Mapping[str, Any] = ctx or {}
@@ -772,7 +788,7 @@ class RequestContext:
         self.tracking = False
         self.strip_maps = False
         self.injector: Optional[Injector] = None
-        self.decision: Optional[Decision] = None  # what Reguard decided (answered, or reported in a dry run)
+        self.decision: Optional[Decision] = None  # what Invarity decided (answered, or reported in a dry run)
         self.paced: Optional[str] = None
         self.start_hooks: List[Callable[[int, str], None]] = []  # as the headers go out: (status, content type)
         self.finish_hooks: List[Callable[[int], None]] = []
@@ -861,8 +877,8 @@ class RequestContext:
 
 class Outcome:
     """
-    What ``Engine.handle`` decided: the context, the verdict, the decision Reguard acted on (the one
-    its summary carries), the dry-run decision put on the request, and Reguard's own answer (None:
+    What ``Engine.handle`` decided: the context, the verdict, the decision Invarity acted on (the one
+    its summary carries), the dry-run decision put on the request, and Invarity's own answer (None:
     the app answers).
     """
 
@@ -880,13 +896,13 @@ class Outcome:
         self.verdict = verdict
         self.decision = decision
         self.answer = answer
-        # What the request carries (reguard.decision()): the first dry-run decision, as in Node, where an
+        # What the request carries (invarity.decision()): the first dry-run decision, as in Node, where an
         # enforced decision later in the request answers without clearing it.
         self.dry_decision = dry_decision if dry_decision is not None else decision if decision is not None and decision.dry_run else None
 
     @property
     def blocked(self) -> bool:
-        """Reguard answers for a decision (block.respond may give the answer)."""
+        """Invarity answers for a decision (block.respond may give the answer)."""
         return self.answer is not None and self.decision is not None and not self.decision.dry_run
 
 
@@ -998,7 +1014,7 @@ class HttpTransport:
 
 
 class Status(TypedDict):
-    """``status()``: whether Reguard is on and reachable, for health endpoints."""
+    """``status()``: whether Invarity is on and reachable, for health endpoints."""
 
     enabled: bool
     """False when no key is configured (everything passes through)."""
@@ -1006,12 +1022,12 @@ class Status(TypedDict):
     key_fingerprint: Optional[str]
     """A short fingerprint of the key (the dashboard shows the same one), never the key."""
     collector: Literal["ok", "failing", "rejected", "paused", "off"]
-    """What the last summaries to Reguard saw ("off" when summaries are off)."""
+    """What the last summaries to Invarity saw ("off" when summaries are off)."""
     since: float
     """When ``collector`` last changed (epoch seconds)."""
     last_error: Optional[str]
     fail_open: bool
-    """require routes aren't enforced right now (Reguard unreachable, key rejected, plan paused)."""
+    """require routes aren't enforced right now (Invarity unreachable, key rejected, plan paused)."""
     queued: int
     blocking: Literal["off", "on", "dry run", "partial dry run"]
 
@@ -1046,7 +1062,7 @@ _RAISED = object()  # block.respond raised (already logged)
 
 
 def _production(env: Mapping[str, str]) -> bool:
-    return (env.get("REGUARD_ENV") or env.get("ENV") or "").strip().lower() == "production"
+    return (env_value("INVARITY_ENV", env) or env.get("ENV") or "").strip().lower() == "production"
 
 
 def _key_shape(key: str) -> str:
@@ -1062,7 +1078,7 @@ def _upstream_path(path: str) -> str:
 
 class Engine:
     """
-    One configured Reguard: options as in Node's reguard(), in snake_case, durations in seconds.
+    One configured Invarity: options as in Node's invarity(), in snake_case, durations in seconds.
     Shared by the WSGI, ASGI and Django middlewares; thread-safe. Options are checked first (a
     ConfigError for a mistake, key or no key); without a key everything passes through.
     """
@@ -1071,44 +1087,44 @@ class Engine:
     site: Optional[str]
 
     def __init__(self, **options: Any) -> None:
-        self._started = time.time()  # what status() reports as "since" when Reguard is off
+        self._started = time.time()  # what status() reports as "since" when Invarity is off
         o = check_options(options)
         env = os.environ
-        debugging = o.debug if o.debug is not None else bool(_TRUTHY.fullmatch((env.get("REGUARD_DEBUG") or "").strip()))
+        debugging = o.debug if o.debug is not None else bool(_TRUTHY.fullmatch((env_value("INVARITY_DEBUG", env) or "").strip()))
         self.log = Log(o.logger, debugging)
         self.on_error = o.on_error
         self.enabled = False
         self.site = None
         self._client: Optional["Client"] = None  # the visitors API, made on first use
-        raw = o.key if o.key is not None else env.get("REGUARD_KEY")
+        raw = o.key if o.key is not None else env_value("INVARITY_KEY", env)
         key = js_trim(raw) if raw is not None else ""
         parsed = parse_site_key(key)
         if parsed is None or not parsed.site:
             if not key:
-                message = "REGUARD_KEY is not set: passing every request through (no script, no verdicts, no blocking)."
+                message = "INVARITY_KEY is not set: passing every request through (no script, no verdicts, no blocking)."
             elif parsed is not None:
-                message = "this key has no site id (a key from before v0.4): use the rgk.… key from your dashboard. Passing every request through."
+                message = "this key has no site id (a key from before v0.4): use the ivk.… key from your dashboard. Passing every request through."
             else:
-                message = f"REGUARD_KEY isn't a Reguard key (expected rgk.<site>.v<n>.<secret>; got {_key_shape(key)}). Passing every request through."
+                message = f"INVARITY_KEY isn't an Invarity key (expected ivk.<site>.v<n>.<secret>; got {_key_shape(key)}). Passing every request through."
             self.log.once("no-key", "error" if _production(env) else "warning", message)
             return
         site = parsed.site
         secrets = [parsed.secret]
-        previous = o.previous_key if o.previous_key is not None else env.get("REGUARD_KEY_PREVIOUS")
+        previous = o.previous_key if o.previous_key is not None else env_value("INVARITY_KEY_PREVIOUS", env)
         if previous is not None and js_trim(previous):
             prev = parse_site_key(js_trim(previous))
             if prev is None or not prev.site or prev.site != site:
                 if o.previous_key is not None:
-                    raise ConfigError("previous_key", "invalid_value", f"must be an earlier rgk.{site}.… key for the same site")
-                self.log.once("bad-previous", "warning", f"REGUARD_KEY_PREVIOUS isn't an earlier key for site {site}: ignored.")
+                    raise ConfigError("previous_key", "invalid_value", f"must be an earlier ivk.{site}.… key for the same site")
+                self.log.once("bad-previous", "warning", f"INVARITY_KEY_PREVIOUS isn't an earlier key for site {site}: ignored.")
             elif prev.secret != parsed.secret:
                 secrets.append(prev.secret)
         self.enabled = True
         self.site = site
-        self.key = key  # the whole rgk key: summaries authenticate with it
+        self.key = key  # the whole site key: summaries authenticate with it
         self.secret = parsed.secret  # verdicts verify with its secret part (then the previous key's)
         self.secrets = secrets
-        self.collector = collector_base(o.collector if o.collector is not None else env.get("REGUARD_COLLECTOR"))
+        self.collector = collector_base(o.collector if o.collector is not None else env_value("INVARITY_COLLECTOR", env))
         self.timeout = o.timeout
         self.transport: Transport = o.transport if o.transport is not None else HttpTransport(timeout=o.timeout)
         self.flush_interval = o.flush_interval
@@ -1208,7 +1224,7 @@ class Engine:
         return self._mac(f"visitor:{address_key(address) or address}", 22)
 
     def visitor_header(self, address: str) -> str:
-        """`x-reguard-visitor`: the visitor's keyed hash ("-" when addresses are off), signed with the site's key."""
+        """`x-invarity-visitor`: the visitor's keyed hash ("-" when addresses are off), signed with the site's key."""
         value = "-" if self.collect.addresses == "off" or not address else self.visitor_hash(address)
         return f"{value}.{self._mac(f'visitor-header:{value}')}"
 
@@ -1279,8 +1295,8 @@ class Engine:
                 self._crowd_warned = warn = True
         if warn:
             self.log.warning(
-                f"200 different browser sessions came from one address ({a.address}, read from {a.via}) within 10 minutes. Reguard is "
-                "probably reading a proxy's address instead of your visitors': set client_ip (reguard.site/docs/production/#visitor-addresses)."
+                f"200 different browser sessions came from one address ({a.address}, read from {a.via}) within 10 minutes. Invarity is "
+                "probably reading a proxy's address instead of your visitors': set client_ip (invarity.io/docs/production/#visitor-addresses)."
             )
 
     def read_verdict(self, cookie_header: Optional[str]) -> Optional[Verdict]:
@@ -1310,7 +1326,7 @@ class Engine:
                 self.log.once(
                     "bad-signatures",
                     "error",
-                    "most visitors' verdicts carry a signature this key doesn't match: REGUARD_KEY is wrong for this site, "
+                    "most visitors' verdicts carry a signature this key doesn't match: INVARITY_KEY is wrong for this site, "
                     "or was replaced more than 24 hours ago. Copy the current key from the dashboard (API keys).",
                 )
         return None
@@ -1323,7 +1339,7 @@ class Engine:
         p = req.path
         a = self.address_of(req)
         self._watch_crowd(req, a)
-        if self.forward and not is_reguard_path(p.decoded) and not p.raw.startswith(PREFIX + "/") and not matches_either(self.skipped, p) and not self._ignored(req):
+        if self.forward and not is_invarity_path(p.decoded) and not p.raw.startswith(PREFIX + "/") and not matches_either(self.skipped, p) and not self._ignored(req):
             ctx.tracking = True
             if req.method not in ("GET", "HEAD"):
                 ctx.body_capture = bytearray()
@@ -1341,7 +1357,7 @@ class Engine:
                 if self._act(ctx, d):
                     return Outcome(ctx, None, d, self.default_answer(req, d))
                 dry = d
-        # Pages the site keeps out of Reguard get no tag (and no summaries). Blocking still applies there.
+        # Pages the site keeps out of Invarity get no tag (and no summaries). Blocking still applies there.
         if self.inject and not matches_either(self.skipped, p):
             ctx.injector = Injector(self.tag_settings)
         browser = self.read_verdict(req.header("cookie"))
@@ -1364,7 +1380,7 @@ class Engine:
                     g["pages"] = 0  # the script is alive on this visitor's pages
         if reason is None and required is not None and matches_either(required, p) and not fresh and not is_preflight(req.method, req.header):
             if self.health.fail_open:
-                self.log.debug(f"require not enforced for {p.decoded}: Reguard is {self.health.state}")
+                self.log.debug(f"require not enforced for {p.decoded}: Invarity is {self.health.state}")
             else:
                 now = now_ms()
                 with self._lock:
@@ -1441,7 +1457,7 @@ class Engine:
         )
 
     def _act(self, ctx: RequestContext, d: Decision) -> bool:
-        """Reports a decision; True when Reguard answers for the app (not a dry run)."""
+        """Reports a decision; True when Invarity answers for the app (not a dry run)."""
         cfg = self.block
         assert cfg is not None
         ctx.decision = d
@@ -1474,7 +1490,7 @@ class Engine:
 
     def default_answer(self, req: Request, d: Decision) -> Answer:
         """
-        Reguard's default answer for a decision: the status, a short page for page loads or JSON with a
+        Invarity's default answer for a decision: the status, a short page for page loads or JSON with a
         stable code, and a Retry-After when the status is 429 or 503. A blocked visitor's page names
         your site, shows the visitor id as a reference and offers block.contact.
         """
@@ -1508,7 +1524,7 @@ class Engine:
             return _RAISED
 
     def answer_from(self, req: Request, d: Decision, raw: Any) -> Answer:
-        """What to send for a decision: block.respond's answer when it gave one Reguard can send, else the default."""
+        """What to send for a decision: block.respond's answer when it gave one Invarity can send, else the default."""
         if raw is _RAISED:
             return self.default_answer(req, d)
         if raw is None:
@@ -1519,7 +1535,7 @@ class Engine:
             self.log.once(
                 "respond-unusable",
                 "warning",
-                f"block.respond returned something Reguard can't send ({type(raw).__name__}): return (status, headers, body). Sent the default answer",
+                f"block.respond returned something Invarity can't send ({type(raw).__name__}): return (status, headers, body). Sent the default answer",
             )
             return self.default_answer(req, d)
         return ans
@@ -1648,11 +1664,12 @@ class Engine:
 
     # -- serving /_s/* ----------------------------------------------------------------------------
 
-    def headers_for_reguard(self, req: Request) -> Dict[str, str]:
-        """The request headers Reguard may see on /_s/*: no credentials, no address headers, no x-reguard-* from outside."""
+    def headers_for_invarity(self, req: Request) -> Dict[str, str]:
+        """The request headers Invarity may see on /_s/*: no credentials, no address headers, no x-invarity-* (or x-reguard-*) from outside."""
         out: Dict[str, str] = {}
         for name, value in req.headers.items():
-            if name in NOT_FORWARDED or name.startswith(":") or name.startswith("x-reguard-") or name == "referer" or ADDRESS_HEADER.search(name):
+            # ":" = HTTP/2 pseudo-headers; x-invarity-* and x-reguard-* (their names before 0.15) are ours to set, never a visitor's.
+            if name in NOT_FORWARDED or name.startswith(":") or is_reserved_header(name) or name == "referer" or ADDRESS_HEADER.search(name):
                 continue
             if _BAD_HEADER_VALUE.search(value):
                 continue  # a value HTTP can't carry: left out rather than fail the request
@@ -1661,24 +1678,24 @@ class Engine:
         origin = referer_origin(referer) if referer else None
         if origin:
             out["referer"] = origin
-        # Reguard's own session cookie links the visit; nothing else of the visitor's leaves your server.
+        # Invarity's own session cookie links the visit; nothing else of the visitor's leaves your server.
         sid = cookie_value(req.header("cookie"), SESSION_COOKIE)
         if sid and _SID.fullmatch(sid):
             out["cookie"] = f"{SESSION_COOKIE}={sid}"
-        out["x-reguard-site"] = self.site_tag
-        out["x-reguard-visitor"] = self.visitor_header(self.address_of(req).address)
+        out[SITE_TAG_HEADER] = self.site_tag
+        out[VISITOR_HEADER] = self.visitor_header(self.address_of(req).address)
         return out
 
     def proxy(self, req: Request, body: Optional[bytes]) -> Answer:
-        """Pass a /_s/* request to Reguard; the answer's status, headers (ready to send) and body. 502 when it can't."""
+        """Pass a /_s/* request to Invarity; the answer's status, headers (ready to send) and body. 502 when it can't."""
         q = req.url.find("?")
         url = self.collector + _upstream_path(req.path.decoded) + (req.url[q:] if q >= 0 else "")
         # The script goes out compressed when the browser takes it so: the built-in transport (http.client)
-        # never decodes, so the browser's Accept-Encoding is passed on and the answer comes back as Reguard
+        # never decodes, so the browser's Accept-Encoding is passed on and the answer comes back as Invarity
         # encoded it. A custom transport may decode (requests and httpx do) and keep the header: it asks
         # for nothing, and the answer goes out as the transport hands it over.
         raw = isinstance(self.transport, HttpTransport)
-        upstream = self.headers_for_reguard(req)
+        upstream = self.headers_for_invarity(req)
         accept = req.header("accept-encoding") if raw else None
         if accept and not _BAD_HEADER_VALUE.search(accept):
             upstream["accept-encoding"] = accept
@@ -1689,13 +1706,13 @@ class Engine:
             with self._lock:
                 first, self._proxy_failing = not self._proxy_failing, True
             if first:
-                self.log.warning(f"couldn't pass /_s/* to Reguard ({describe(e)}): pages load without Reguard's script until it answers")
+                self.log.warning(f"couldn't pass /_s/* to Invarity ({describe(e)}): pages load without Invarity's script until it answers")
             return 502, [("content-length", "0")], b""
         if self._proxy_failing:
             with self._lock:
                 recovered, self._proxy_failing = self._proxy_failing, False
             if recovered:
-                self.log.info("passing /_s/* to Reguard again")
+                self.log.info("passing /_s/* to Invarity again")
         out: List[Tuple[str, str]] = []
         index: Dict[str, int] = {}
         cookies: List[Tuple[str, str]] = []
@@ -1810,7 +1827,7 @@ class Engine:
                     return
                 self._queue.append(ev)
                 # A decision (going faster than a person, a block) or a tool's request (a session lifted
-                # into a script, a scanner): Reguard judges now, not at the next tick; at most twice a second.
+                # into a script, a scanner): Invarity judges now, not at the next tick; at most twice a second.
                 t = now_ms()
                 urgent = decision is not None or (tool and t - self._last_urgent >= 500)
                 if urgent:
@@ -1848,7 +1865,7 @@ class Engine:
         with self._start_lock:
             if self._stopped or (self._flusher is not None and self._flusher.is_alive()):
                 return
-            self._flusher = threading.Thread(target=self._run, name="reguard-summaries", daemon=True)
+            self._flusher = threading.Thread(target=self._run, name="invarity-summaries", daemon=True)
             self._last_run = now_ms()
             try:
                 self._flusher.start()
@@ -1866,7 +1883,7 @@ class Engine:
             self._report_dry_runs()
 
     def _send(self, events: List[Dict[str, Any]]) -> bool:
-        """One batch to Reguard, recording what it answered in ``health``. False: drop the rest for now."""
+        """One batch to Invarity, recording what it answered in ``health``. False: drop the rest for now."""
         payload = json.dumps({"site": self.site, "collect": collect_report(self.collect), "events": events}, separators=(",", ":"), ensure_ascii=False)
         try:
             status, _, data = self.transport(
@@ -1897,7 +1914,7 @@ class Engine:
             self.error(RuntimeError(f"collector answered {status} to /v1/server"))
             return True
         if not 200 <= status < 300:
-            self.log.once(f"server-{status}", "error", f"Reguard refused a batch of summaries (HTTP {status}): please report this with your reguard version")
+            self.log.once(f"server-{status}", "error", f"Invarity refused a batch of summaries (HTTP {status}): please report this with your invarity version")
             self.error(RuntimeError(f"collector answered {status} to /v1/server"))
             return True
         self.health.ok()
@@ -1954,7 +1971,7 @@ class Engine:
         if remaining <= 0:
             return
         try:
-            helper = threading.Thread(target=self._flush, kwargs={"deadline": deadline}, name="reguard-close", daemon=True)
+            helper = threading.Thread(target=self._flush, kwargs={"deadline": deadline}, name="invarity-close", daemon=True)
             helper.start()
         except RuntimeError:  # no new threads at interpreter shutdown: one batch at most, from here
             self._flush(blocking=False, max_batches=1, deadline=deadline)
@@ -1962,7 +1979,7 @@ class Engine:
         helper.join(remaining)
 
     def status(self) -> Status:
-        """For health endpoints: whether Reguard is on and reachable."""
+        """For health endpoints: whether Invarity is on and reachable."""
         if not self.enabled:
             return {"enabled": False, "site": None, "key_fingerprint": None, "collector": "off", "since": self._started, "last_error": None, "fail_open": False, "queued": 0, "blocking": "off"}
         with self._qlock:
@@ -1986,12 +2003,12 @@ class Engine:
     def client(self) -> "Client":
         """
         The visitors API with this middleware's key, collector, timeout and transport (one client,
-        made on first use). Raises ApiError (status 0) when Reguard is off: no key.
+        made on first use). Raises ApiError (status 0) when Invarity is off: no key.
         """
         from ._api import ApiError, Client  # _api builds on this module
 
         if not self.enabled:
-            raise ApiError(0, "Reguard is off here: no valid REGUARD_KEY.")
+            raise ApiError(0, "Invarity is off here: no valid INVARITY_KEY.")
         c = self._client
         if c is None:
             c = self._client = Client(key=self.key, collector=self.collector, timeout=self.timeout, transport=self.transport)

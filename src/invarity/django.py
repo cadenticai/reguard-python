@@ -1,29 +1,29 @@
 """
-reguard.django: Reguard as Django middleware, sync and async.
+invarity.django: Invarity as Django middleware, sync and async.
 
     # settings.py
     MIDDLEWARE = [
-        "django.middleware.gzip.GZipMiddleware",  # if you use it: Reguard goes after it, so it sees pages uncompressed
-        "reguard.django.ReguardMiddleware",
+        "django.middleware.gzip.GZipMiddleware",  # if you use it: Invarity goes after it, so it sees pages uncompressed
+        "invarity.django.InvarityMiddleware",
         # ...
     ]
-    REGUARD = {"block": {"dry_run": True}}  # optional: the same options as reguard.wsgi()
+    INVARITY = {"block": {"dry_run": True}}  # optional: the same options as invarity.wsgi()
 
-It reads REGUARD_KEY from the environment. ``request.reguard`` is the visitor's verified verdict (None
-when there is none) and, in a dry run, ``request.reguard_decision`` what Reguard would have done.
-Hooks (``block.allow_if``, ``block.respond``, ``block.on_block``, ``ignore_if``, ``client_ip``)
+It reads INVARITY_KEY from the environment. ``request.invarity`` is the visitor's verified verdict
+(None when there is none) and, in a dry run, ``request.invarity_decision`` what Invarity would have
+done. Hooks (``block.allow_if``, ``block.respond``, ``block.on_block``, ``ignore_if``, ``client_ip``)
 receive the Django request, so ``allow_if`` can check ``request.user``; under ASGI they run in
-Django's sync thread. ``block.respond`` may return an HttpResponse. A mistake in ``settings.REGUARD``
-raises ``reguard.ConfigError`` when Django loads its middleware. ``reguard.django.client()`` is the
-visitors API (``reguard.Client``) for the same settings. For templates (``inject`` False), add
-``"reguard"`` to ``INSTALLED_APPS`` and write ``{% load reguard %}{% reguard_script %}``: the tag,
-with the request's CSP nonce.
+Django's sync thread. ``block.respond`` may return an HttpResponse. A mistake in ``settings.INVARITY``
+raises ``invarity.ConfigError`` when Django loads its middleware (``settings.REGUARD``, its name before
+0.15, is read when there is no ``settings.INVARITY``). ``invarity.django.client()`` is the visitors
+API (``invarity.Client``) for the same settings. For templates (``inject`` False), add ``"invarity"``
+to ``INSTALLED_APPS`` and write ``{% load invarity %}{% invarity_script %}``: the tag, with the
+request's CSP nonce.
 """
 from __future__ import annotations
 
 import asyncio
 import inspect
-import os
 from http.cookies import Morsel
 from typing import Any, AsyncIterator, Iterable, Iterator, List, Mapping, Optional, Tuple, Union
 
@@ -32,7 +32,7 @@ try:
     from django.http import HttpResponse
     from django.http.response import HttpResponseBase
 except ImportError as e:  # pragma: no cover
-    raise ImportError("reguard.django needs Django (pip install django)") from e
+    raise ImportError("invarity.django needs Django (pip install django)") from e
 
 from asgiref.sync import sync_to_async
 
@@ -49,13 +49,25 @@ except ImportError:  # asgiref < 3.6 (Django < 4.2)
 from ._api import Client
 from ._asgi import request_from_scope
 from ._config import ConfigError
-from ._engine import _RAISED, PROXY_BODY_LIMIT, Answer, Engine, Outcome, Request, RequestContext, Status, is_reguard_path
+from ._engine import _RAISED, PROXY_BODY_LIMIT, Answer, Engine, Outcome, Request, RequestContext, Status, env_value, is_invarity_path
 from ._health import describe
 from ._wsgi import request_from_environ
 
-__all__ = ["ReguardMiddleware", "status", "script_tag", "client"]
+__all__ = ["InvarityMiddleware", "status", "script_tag", "client"]
 
-_current: "Optional[ReguardMiddleware]" = None
+_current: "Optional[InvarityMiddleware]" = None
+
+
+def _options() -> Mapping[str, Any]:
+    """settings.INVARITY, else settings.REGUARD (its name before 0.15); {} when neither is set."""
+    for name in ("INVARITY", "REGUARD"):
+        options = getattr(settings, name, None)
+        if options is None:
+            continue
+        if not isinstance(options, Mapping):
+            raise ConfigError(name, "invalid_type", f"must be a dict of invarity options (got {options!r})")
+        return options
+    return {}
 
 
 def request_from_django(request: Any) -> Request:
@@ -86,7 +98,7 @@ def _apply_headers(response: HttpResponseBase, headers: Iterable[Tuple[str, str]
     for name, value in headers:
         if name.lower() == "set-cookie":
             cookie = _RawCookie(value)
-            response.cookies[cookie.key or f"_reguard_{len(response.cookies)}"] = cookie
+            response.cookies[cookie.key or f"_invarity_{len(response.cookies)}"] = cookie
         else:
             response[name] = value
 
@@ -104,7 +116,7 @@ def _keep_verdict(request: Any) -> None:
     Without a key nothing is read or decided, and a verdict an outer instance set (a test's own, keyed
     middleware around the app's) stays as it is: only what nobody set becomes None.
     """
-    for name in ("reguard", "reguard_decision"):
+    for name in ("invarity", "invarity_decision"):
         if getattr(request, name, None) is None:
             setattr(request, name, None)
 
@@ -135,10 +147,10 @@ async def _wrap_async(content: AsyncIterator[Any], ctx: RequestContext) -> Async
         ctx.finish()
 
 
-class ReguardMiddleware:
+class InvarityMiddleware:
     """
-    Reguard for Django: serves /_s/*, adds the script tag to HTML pages, puts the visitor's verdict on
-    ``request.reguard``, optionally blocks (see ``settings.REGUARD["block"]``), and sends request summaries.
+    Invarity for Django: serves /_s/*, adds the script tag to HTML pages, puts the visitor's verdict on
+    ``request.invarity``, optionally blocks (see ``settings.INVARITY["block"]``), and sends request summaries.
     """
 
     sync_capable = True
@@ -150,12 +162,7 @@ class ReguardMiddleware:
         self.async_mode = iscoroutinefunction(get_response)
         if self.async_mode:
             markcoroutinefunction(self)
-        options = getattr(settings, "REGUARD", None)
-        if options is None:
-            options = {}
-        if not isinstance(options, Mapping):
-            raise ConfigError("REGUARD", "invalid_type", f"must be a dict of reguard options (got {options!r})")
-        self.engine = Engine(**options)
+        self.engine = Engine(**_options())
         eng = self.engine
         cfg = eng.block if eng.enabled else None
         # Hooks that may touch the database (request.user) run in Django's sync thread under ASGI.
@@ -163,7 +170,7 @@ class ReguardMiddleware:
         _current = self
 
     def status(self) -> Status:
-        """For health endpoints: whether Reguard is on and reachable."""
+        """For health endpoints: whether Invarity is on and reachable."""
         return self.engine.status()
 
     def script_tag(self, nonce: Optional[str] = None) -> str:
@@ -179,22 +186,22 @@ class ReguardMiddleware:
         if not eng.enabled:
             _keep_verdict(request)
             return self.get_response(request)
-        request.reguard = None
-        request.reguard_decision = None
+        request.invarity = None
+        request.invarity_decision = None
         try:
             req = request_from_django(request)
         except Exception as e:
             eng.error(e)
             return self.get_response(request)
-        if is_reguard_path(req.path.decoded):
+        if is_invarity_path(req.path.decoded):
             return self._proxy(request, req)
         try:
             out = eng.handle(req)
         except Exception as e:
             eng.error(e)
             return self.get_response(request)
-        request.reguard = out.verdict
-        request.reguard_decision = out.dry_decision
+        request.invarity = out.verdict
+        request.invarity_decision = out.dry_decision
         if out.answer is not None:
             return self._answer(request, req, out, self._respond_sync(req, out))
         return self._after(request, out.ctx, self.get_response(request))
@@ -218,22 +225,22 @@ class ReguardMiddleware:
         if not eng.enabled:
             _keep_verdict(request)
             return await self.get_response(request)
-        request.reguard = None
-        request.reguard_decision = None
+        request.invarity = None
+        request.invarity_decision = None
         try:
             req = request_from_django(request)
         except Exception as e:
             eng.error(e)
             return await self.get_response(request)
-        if is_reguard_path(req.path.decoded):
+        if is_invarity_path(req.path.decoded):
             return await sync_to_async(self._proxy, thread_sensitive=False)(request, req)
         try:
             out = await sync_to_async(eng.handle)(req) if self._hooks else eng.handle(req)
         except Exception as e:
             eng.error(e)
             return await self.get_response(request)
-        request.reguard = out.verdict
-        request.reguard_decision = out.dry_decision
+        request.invarity = out.verdict
+        request.invarity_decision = out.dry_decision
         if out.answer is not None:
             return self._answer(request, req, out, await self._respond_async(req, out))
         return self._after(request, out.ctx, await self.get_response(request))
@@ -321,7 +328,7 @@ class ReguardMiddleware:
 
 
 def status() -> Optional[Status]:
-    """``status()`` of the ReguardMiddleware Django loaded (None before it has loaded its middleware)."""
+    """``status()`` of the InvarityMiddleware Django loaded (None before it has loaded its middleware)."""
     return _current.status() if _current is not None else None
 
 
@@ -330,19 +337,15 @@ _client: Optional[Tuple[Tuple[Any, ...], Client]] = None
 
 def client() -> Client:
     """
-    The visitors API for ``settings.REGUARD``: its key, collector, timeout and transport (the key
-    defaults to REGUARD_KEY, as for the middleware), e.g.
-    ``reguard.django.client().visitor(request.reguard.visitor)``. Works where the middleware never
+    The visitors API for ``settings.INVARITY``: its key, collector, timeout and transport (the key
+    defaults to INVARITY_KEY, as for the middleware), e.g.
+    ``invarity.django.client().visitor(request.invarity.visitor)``. Works where the middleware never
     loads too (management commands, task workers). One client per configuration.
     """
     global _client
-    options = getattr(settings, "REGUARD", None)
-    if options is None:
-        options = {}
-    if not isinstance(options, Mapping):
-        raise ConfigError("REGUARD", "invalid_type", f"must be a dict of reguard options (got {options!r})")
+    options = _options()
     args = (options.get("key"), options.get("collector"), options.get("timeout"), options.get("transport"))
-    config = args + (os.environ.get("REGUARD_KEY"), os.environ.get("REGUARD_COLLECTOR"))
+    config = args + (env_value("INVARITY_KEY"), env_value("INVARITY_COLLECTOR"))
     cached = _client
     if cached is not None and cached[0] == config:
         return cached[1]
@@ -353,7 +356,7 @@ def client() -> Client:
 
 def script_tag(nonce: Optional[str] = None) -> str:
     """
-    The script tag of the ReguardMiddleware Django loaded, for templates when ``inject`` is False
-    (in a template: ``{% load reguard %}{% reguard_script %}``, with "reguard" in INSTALLED_APPS).
+    The script tag of the InvarityMiddleware Django loaded, for templates when ``inject`` is False
+    (in a template: ``{% load invarity %}{% invarity_script %}``, with "invarity" in INSTALLED_APPS).
     """
     return _current.script_tag(nonce) if _current is not None else ""

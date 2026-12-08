@@ -1,5 +1,5 @@
 """
-The middleware's behavior, mirroring packages/node/test/reguard.test.ts: serving /_s/*, the tag,
+The middleware's behavior, mirroring packages/node/test/invarity.test.ts: serving /_s/*, the tag,
 verdicts, blocking (with and without the browser), require and its grace, pace, source maps, data
 choices and summaries. The app runs in-process (WSGI unless noted); the collector is a real HTTP
 stand-in, so the keep-alive client is exercised too.
@@ -15,9 +15,9 @@ from typing import Any, Dict, Iterable, List, Optional
 
 import pytest
 
-import reguard
-from reguard._engine import Verdict
-from reguard._shared import b64url, format_site_key, now_ms, sign_verdict
+import invarity
+from invarity._engine import Verdict
+from invarity._shared import b64url, format_site_key, now_ms, sign_verdict
 from helpers import StandInCollector, call_asgi, call_wsgi, html_app
 
 SECRET = "test-secret_abc"
@@ -70,7 +70,7 @@ def opened(collector: StandInCollector) -> Any:
 def make(app: Any, collector: StandInCollector, opened: List[Any], flavor: str = "wsgi", **options: Any) -> Any:
     opts = dict(key=KEY, collector=collector.url, flush_interval=3600)
     opts.update(options)
-    mw = reguard.wsgi(app, **opts) if flavor == "wsgi" else reguard.asgi(app, **opts)
+    mw = invarity.wsgi(app, **opts) if flavor == "wsgi" else invarity.asgi(app, **opts)
     opened.append(mw)
     return mw
 
@@ -101,12 +101,12 @@ QUIET = {"requests": False}  # no summaries
 
 
 def test_site_and_exports() -> None:
-    assert reguard.wsgi(lambda e, s: [], key=KEY, collect=QUIET).site == "shop"
-    assert reguard.asgi(lambda *a: None, key=KEY, collect=QUIET).site == "shop"
-    assert reguard.__version__ == "0.12.0"
+    assert invarity.wsgi(lambda e, s: [], key=KEY, collect=QUIET).site == "shop"
+    assert invarity.asgi(lambda *a: None, key=KEY, collect=QUIET).site == "shop"
+    assert invarity.__version__ == "0.15.0"
 
 
-class TestServingReguard:
+class TestServingInvarity:
     def test_streams_the_script(self, collector: StandInCollector, opened: List[Any]) -> None:
         def never(*a: Any) -> Any:
             raise AssertionError("the app never sees /_s/*")
@@ -115,11 +115,11 @@ class TestServingReguard:
         assert res.status == 200
         assert "text/javascript" in res.get("content-type")
         assert res.get("cache-control") == "public, max-age=300"
-        assert res.text == "/* reguard sdk */"
+        assert res.text == "/* invarity sdk */"
         assert (collector.seen[0].method, collector.seen[0].url) == ("GET", "/_s/sdk.js")
 
     @pytest.mark.parametrize("flavor", ["wsgi", "asgi"])
-    def test_post_bodies_visitor_hash_and_only_reguards_cookie(self, collector: StandInCollector, opened: List[Any], flavor: str) -> None:
+    def test_post_bodies_visitor_hash_and_only_invaritys_cookie(self, collector: StandInCollector, opened: List[Any], flavor: str) -> None:
         body = json.dumps({"v": 1, "site": "shop", "path": "/", "deviceId": "d", "pad": "x" * 70_000}).encode()
         headers = {
             "content-type": "application/json",
@@ -130,7 +130,9 @@ class TestServingReguard:
             "cf-connecting-ip": "203.0.113.9",
             "forwarded": "for=203.0.113.9",
             "referer": "http://shop.example/orders/12345?token=abc",
-            "x-reguard-visitor": "spoofed.AAAAAAAAAAAAAAAA",
+            "x-invarity-visitor": "spoofed.AAAAAAAAAAAAAAAA",
+            "x-invarity-site": "other.AAAAAAAAAAAAAAAA",
+            "x-reguard-visitor": "spoofed.AAAAAAAAAAAAAAAA",  # their names before 0.15: never passed on either
             "x-reguard-site": "other.AAAAAAAAAAAAAAAA",
         }
         mw = make(lambda *a: None, collector, opened, flavor)
@@ -144,23 +146,24 @@ class TestServingReguard:
         assert got.headers["cookie"] == f"_s={'b' * 24}"
         assert "authorization" not in got.headers
         h = mac("visitor:203.0.113.9", 22)
-        assert got.headers["x-reguard-visitor"] == f"{h}.{mac(f'visitor-header:{h}')}"
+        assert got.headers["x-invarity-visitor"] == f"{h}.{mac(f'visitor-header:{h}')}"
         for name in ("x-forwarded-for", "x-real-ip", "cf-connecting-ip", "forwarded"):
             assert name not in got.headers
         assert "203.0.113.9" not in json.dumps(got.headers)
         assert got.headers["referer"] == "http://shop.example/"
-        assert got.headers["x-reguard-site"] == f"shop.{mac('prefix:shop')}"
+        assert got.headers["x-invarity-site"] == f"shop.{mac('prefix:shop')}"
+        assert not [n for n in got.headers if n.startswith("x-reguard-")]
         assert SECRET not in json.dumps(got.headers)
 
-    def test_502_when_reguard_cant_be_reached(self, opened: List[Any]) -> None:
+    def test_502_when_invarity_cant_be_reached(self, opened: List[Any]) -> None:
         errors: List[Any] = []
-        mw = reguard.wsgi(lambda e, s: [b"app"], key=KEY, collector="http://127.0.0.1:9", collect=QUIET, on_error=errors.append, logger=False)
+        mw = invarity.wsgi(lambda e, s: [b"app"], key=KEY, collector="http://127.0.0.1:9", collect=QUIET, on_error=errors.append, logger=False)
         opened.append(mw)
         assert call_wsgi(mw, "GET", "/_s/sdk.js").status == 502
         assert errors
 
     def test_asgi_502(self, opened: List[Any]) -> None:
-        mw = reguard.asgi(lambda *a: None, key=KEY, collector="http://127.0.0.1:9", collect=QUIET, logger=False)
+        mw = invarity.asgi(lambda *a: None, key=KEY, collector="http://127.0.0.1:9", collect=QUIET, logger=False)
         opened.append(mw)
         assert call_asgi(mw, "GET", "/_s/sdk.js").status == 502
 
@@ -193,7 +196,7 @@ class TestTag:
         assert res.get("content-length") is None
 
     def test_untouched_when_present_json_or_compressed(self, collector: StandInCollector, opened: List[Any]) -> None:
-        present = '<!doctype html><html><head><script async src="https://api.reguard.site/_s/sdk.js" data-site="shop"></script></head><body></body></html>'
+        present = '<!doctype html><html><head><script async src="https://api.invarity.io/_s/sdk.js" data-site="shop"></script></head><body></body></html>'
         assert call_wsgi(make(html_app(present), collector, opened), "GET", "/").text == present
 
         def json_app(environ: Dict[str, Any], start_response: Any) -> Iterable[bytes]:
@@ -244,8 +247,8 @@ class TestVerdicts:
         got: List[Any] = []
 
         def app(environ: Dict[str, Any], start_response: Any) -> Iterable[bytes]:
-            got.append(environ.get("reguard.verdict"))
-            got.append(reguard.verdict(environ))
+            got.append(environ.get("invarity.verdict"))
+            got.append(invarity.verdict(environ))
             start_response("200 OK", [])
             return [b""]
 
@@ -265,7 +268,7 @@ class TestVerdicts:
         got: List[Any] = []
 
         async def app(scope: Any, receive: Any, send: Any) -> None:
-            got.append((scope.get("reguard"), scope["state"].get("reguard"), reguard.verdict(scope)))
+            got.append((scope.get("invarity"), scope["state"].get("invarity"), invarity.verdict(scope)))
             await send({"type": "http.response.start", "status": 200, "headers": []})
             await send({"type": "http.response.body", "body": b""})
 
@@ -277,21 +280,21 @@ class TestVerdicts:
         v = Verdict(sid="s", site="shop", outcome="review", claims=[], exp=1)
 
         class Flask:
-            environ = {"reguard.verdict": v}
+            environ = {"invarity.verdict": v}
 
         class Django:
-            META = {"reguard.verdict": v}
+            META = {"invarity.verdict": v}
 
         class DjangoAsgi:
             META: Dict[str, Any] = {}
-            scope = {"reguard": v}
+            scope = {"invarity": v}
 
         class Starlette:
-            scope = {"state": {"reguard": v}}
+            scope = {"state": {"invarity": v}}
 
         for obj in (Flask(), Django(), DjangoAsgi(), Starlette()):
-            assert reguard.verdict(obj) is v
-        assert reguard.verdict(object()) is None and reguard.verdict(None) is None
+            assert invarity.verdict(obj) is v
+        assert invarity.verdict(object()) is None and invarity.verdict(None) is None
 
 
 class TestBlocking:
@@ -303,11 +306,11 @@ class TestBlocking:
         doc = call_wsgi(mw, "GET", "/", {"cookie": cookie, "accept": "text/html,application/xhtml+xml", "sec-fetch-dest": "document"})
         assert doc.status == 403 and "text/html" in doc.get("content-type")
         assert "style-src 'sha256-" in doc.get("content-security-policy")
-        assert "This visit was blocked" in doc.text and "Reguard" not in doc.text  # it speaks for the site, never for us
+        assert "This visit was blocked" in doc.text and "Invarity" not in doc.text  # it speaks for the site, never for us
         assert "<body>page" not in doc.text and "/_s/sdk.js" not in doc.text  # not the app's page; doesn't restart the script
         assert call_wsgi(mw, "GET", "/").status == 200
 
-    def test_never_reguard_paths_labels_and_status(self, collector: StandInCollector, opened: List[Any]) -> None:
+    def test_never_invarity_paths_labels_and_status(self, collector: StandInCollector, opened: List[Any]) -> None:
         cookie = flagged_cookie()
         assert call_wsgi(make(routes, collector, opened, block=True), "GET", "/_s/sdk.js", {"cookie": cookie}).status == 200
         assert call_wsgi(make(routes, collector, opened, block={"labels": ["reverse_engineering"]}), "GET", "/", {"cookie": cookie}).status == 200
@@ -460,7 +463,7 @@ class TestSummaries:
 
         mw = make(app, collector, opened)
         res = call_wsgi(mw, "POST", "/api/x", {"cookie": f"_s={SID}", "content-type": "application/json"}, b'{"q":"secret"}')
-        assert res.extra["wsgi.input"].read() == b'{"q":"secret"}'  # still unread: Reguard never touched it
+        assert res.extra["wsgi.input"].read() == b'{"q":"secret"}'  # still unread: Invarity never touched it
         mw.flush()
         assert json.loads(collector.batches()[0].body)["events"][0]["exchange"]["params"] == {}
 
@@ -530,7 +533,7 @@ class TestCollect:
         assert [e.get("sid") for e in b["events"]] == [SID]
         assert all("visitor" not in e for e in b["events"]) and "203.0.113.9" not in json.dumps(b)
         init = next(s for s in collector.seen if s.url == "/_s/v1/init")
-        assert init.headers["x-reguard-visitor"] == f"-.{mac('visitor-header:-')}"
+        assert init.headers["x-invarity-visitor"] == f"-.{mac('visitor-header:-')}"
 
     def test_behavior_and_requests_off(self, collector: StandInCollector, opened: List[Any]) -> None:
         mw = make(self.site_app, collector, opened, collect={"behavior": False, "requests": False})
@@ -552,7 +555,7 @@ class TestCollect:
 
     def test_refuses_a_value_it_cant_use(self, collector: StandInCollector, opened: List[Any]) -> None:
         for collect, option in (({"addresses": "never-x"}, "collect.addresses"), ({"behavior": "sometimes"}, "collect.behavior"), ({"skip": "nope"}, "collect.skip")):
-            with pytest.raises(reguard.ConfigError) as info:
+            with pytest.raises(invarity.ConfigError) as info:
                 make(self.site_app, collector, opened, collect=collect)
             assert info.value.option == option
         assert ' data-skip="/a,/b"' in call_wsgi(make(self.site_app, collector, opened, collect={"skip": "/a, /b"}), "GET", "/").text
@@ -560,13 +563,13 @@ class TestCollect:
 
 class TestWithoutAKey:
     def test_passes_everything_through(self, monkeypatch: Any) -> None:
-        monkeypatch.delenv("REGUARD_KEY", raising=False)
+        monkeypatch.delenv("INVARITY_KEY", raising=False)
 
         def app(environ: Dict[str, Any], start_response: Any) -> Iterable[bytes]:
             start_response("200 OK", [("Content-Type", "text/plain")])
             return [f"app {environ['PATH_INFO']}".encode()]
 
-        a = reguard.wsgi(app)
+        a = invarity.wsgi(app)
         assert a.site is None
         assert call_wsgi(a, "GET", "/_s/sdk.js").text == "app /_s/sdk.js"
         a.close()
@@ -576,11 +579,11 @@ class TestWithoutAKey:
             await send({"type": "http.response.start", "status": 200, "headers": []})
             await send({"type": "http.response.body", "body": b"asgi app"})
 
-        assert call_asgi(reguard.asgi(asgi_app), "GET", "/_s/sdk.js").text == "asgi app"
+        assert call_asgi(invarity.asgi(asgi_app), "GET", "/_s/sdk.js").text == "asgi app"
 
-    def test_reads_reguard_key_from_the_environment(self, monkeypatch: Any) -> None:
-        monkeypatch.setenv("REGUARD_KEY", KEY)
-        mw = reguard.wsgi(lambda e, s: [], collect=QUIET)
+    def test_reads_invarity_key_from_the_environment(self, monkeypatch: Any) -> None:
+        monkeypatch.setenv("INVARITY_KEY", KEY)
+        mw = invarity.wsgi(lambda e, s: [], collect=QUIET)
         assert mw.site == "shop"
         mw.close()
 
@@ -601,7 +604,7 @@ class TestPace:
         mw = make(routes, collector, opened, block={"pace": {"documents": {"burst": 3, "per_second": 0.001}}})
         assert [call_wsgi(mw, "GET", f"/docs/page-{i}", self.tool).status for i in range(5)] == [200, 200, 200, 429, 429]
         paced = call_wsgi(mw, "GET", "/docs/page-9", self.tool)
-        assert paced.get("retry-after") == "2" and "Too many requests" in paced.json()["error"] and paced.json()["code"] == "reguard.pace"
+        assert paced.get("retry-after") == "2" and "Too many requests" in paced.json()["error"] and paced.json()["code"] == "invarity.pace"
         # JSON at a page-like path is not a page: it never uses up the burst.
         api_like = {"x-forwarded-for": "198.51.100.78"}
         for i in range(6):
@@ -613,7 +616,7 @@ class TestPace:
             assert call_wsgi(mw, "GET", f"/docs/b-{i}", self.browser).status == 200
         for i in range(6):
             assert call_wsgi(mw, "GET", f"/docs/g-{i}", {**self.tool, "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"}).status == 200
-        # Reguard hears about it at once, without waiting for the (here: one-hour) flush tick.
+        # Invarity hears about it at once, without waiting for the (here: one-hour) flush tick.
         for _ in range(80):
             if any(b'"pace":"document"' in s.body for s in collector.batches()):
                 break
@@ -692,7 +695,7 @@ class TestNeverRaises:
             raise OSError("collector down")
 
         errors: List[Any] = []
-        mw = reguard.wsgi(html_app(), key=KEY, transport=transport, ignore_if=boom, on_error=lambda e: (errors.append(e), boom()), flush_interval=3600, logger=False)
+        mw = invarity.wsgi(html_app(), key=KEY, transport=transport, ignore_if=boom, on_error=lambda e: (errors.append(e), boom()), flush_interval=3600, logger=False)
         opened.append(mw)
         assert call_wsgi(mw, "GET", "/", {"cookie": f"_s={SID}"}).status == 200
         mw.flush()  # the transport raises: swallowed
@@ -717,7 +720,7 @@ class TestNeverRaises:
         async def app(scope: Any, receive: Any, send: Any) -> None:
             seen.append(scope["type"])
 
-        mw = reguard.asgi(app, key=KEY, collect=QUIET)
+        mw = invarity.asgi(app, key=KEY, collect=QUIET)
         opened.append(mw)
         for kind in ("lifespan", "websocket"):
             asyncio.run(mw({"type": kind, "path": "/_s/sdk.js"}, None, None))
@@ -735,13 +738,13 @@ def test_keep_alive_connections_are_reused(collector: StandInCollector, opened: 
 def test_summaries_still_go_when_the_thread_never_runs(monkeypatch: Any) -> None:
     """uWSGI without --enable-threads starts threads that never run: the worker sends instead, after its response."""
     from helpers import FakeTransport
-    import reguard._engine as engine_module
+    import invarity._engine as engine_module
 
     clock = [1_000_000.0]
     monkeypatch.setattr(engine_module, "now_ms", lambda: clock[0])
     monkeypatch.setattr(engine_module.Engine, "_ensure_flusher", lambda self: None)
     transport = FakeTransport()
-    mw = reguard.wsgi(html_app(), key=KEY, transport=transport)  # flush_interval 2 s: stalled after 10 s
+    mw = invarity.wsgi(html_app(), key=KEY, transport=transport)  # flush_interval 2 s: stalled after 10 s
     call_wsgi(mw, "GET", "/a", {"cookie": f"_s={SID}"})
     assert transport.batches() == []
     clock[0] += 11_000
@@ -753,7 +756,7 @@ def test_summaries_still_go_when_the_thread_never_runs(monkeypatch: Any) -> None
         await send({"type": "http.response.body", "body": b"ok"})
 
     transport2 = FakeTransport()
-    amw = reguard.asgi(app, key=KEY, transport=transport2)
+    amw = invarity.asgi(app, key=KEY, transport=transport2)
     call_asgi(amw, "GET", "/a", {"cookie": f"_s={SID}"})
     clock[0] += 60_000
     call_asgi(amw, "GET", "/b", {"cookie": f"_s={SID}"})
@@ -764,7 +767,7 @@ def test_a_forked_child_starts_clean() -> None:
     from helpers import FakeTransport
 
     transport = FakeTransport()
-    mw = reguard.wsgi(html_app(), key=KEY, transport=transport, flush_interval=3600)
+    mw = invarity.wsgi(html_app(), key=KEY, transport=transport, flush_interval=3600)
     call_wsgi(mw, "GET", "/", {"cookie": f"_s={SID}"})
     eng = mw.engine
     assert len(eng._queue) == 1

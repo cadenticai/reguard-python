@@ -1,6 +1,6 @@
 """
-reguard 0.9: the visitor id on verdicts (signed, and on claims the collector pushes back), the
-visitors API client (reguard.Client), the middleware's visitor() and events(), webhook verification,
+0.9: the visitor id on verdicts (signed, and on claims the collector pushes back), the
+visitors API client (invarity.Client), the middleware's visitor() and events(), webhook verification,
 and the test helpers that go with them.
 """
 from __future__ import annotations
@@ -18,10 +18,10 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 import pytest
 
-import reguard
-from reguard._engine import HttpTransport, Verdict, merge_verdicts, pushed_verdict
-from reguard._shared import is_visitor_id
-from reguard.testing import claim, sign_webhook, test_key, verdict_cookie
+import invarity
+from invarity._engine import HttpTransport, Verdict, merge_verdicts, pushed_verdict
+from invarity._shared import is_visitor_id
+from invarity.testing import claim, sign_webhook, test_key, verdict_cookie
 from helpers import ApiTransport, FakeTransport, call_asgi, call_wsgi
 
 KEY = test_key("shop")
@@ -34,18 +34,18 @@ ADDRESS = "203.0.113.50"  # through the loopback proxy the tests call from
 VISITORS = "/v1/visitors/"
 
 
-def recording_app(seen: List[Optional[reguard.Verdict]]) -> Any:
+def recording_app(seen: List[Optional[invarity.Verdict]]) -> Any:
     def app(environ: Dict[str, Any], start_response: Any) -> Any:
-        seen.append(reguard.verdict(environ))
+        seen.append(invarity.verdict(environ))
         start_response("200 OK", [("content-type", "application/json")])
         return [b"{}"]
 
     return app
 
 
-def recording_asgi(seen: List[Optional[reguard.Verdict]]) -> Any:
+def recording_asgi(seen: List[Optional[invarity.Verdict]]) -> Any:
     async def app(scope: Dict[str, Any], receive: Any, send: Any) -> None:
-        seen.append(reguard.verdict(scope))
+        seen.append(invarity.verdict(scope))
         await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/json")]})
         await send({"type": "http.response.body", "body": b"{}"})
 
@@ -65,12 +65,12 @@ def payload_of(cookie: str) -> Dict[str, Any]:
 class TestVisitorOnVerdicts:
     def test_from_the_signed_verdict_and_none_from_an_older_one(self) -> None:
         for flavor in ("wsgi", "asgi"):
-            seen: List[Optional[reguard.Verdict]] = []
+            seen: List[Optional[invarity.Verdict]] = []
             if flavor == "wsgi":
-                mw: Any = reguard.wsgi(recording_app(seen), key=KEY, collect={"requests": False}, **QUIET)
+                mw: Any = invarity.wsgi(recording_app(seen), key=KEY, collect={"requests": False}, **QUIET)
                 call: Any = call_wsgi
             else:
-                mw, call = reguard.asgi(recording_asgi(seen), key=KEY, collect={"requests": False}, **QUIET), call_asgi
+                mw, call = invarity.asgi(recording_asgi(seen), key=KEY, collect={"requests": False}, **QUIET), call_asgi
             call(mw, "GET", "/api/x", {"cookie": verdict_cookie(KEY, visitor=VID)})
             call(mw, "GET", "/api/x", {"cookie": verdict_cookie(KEY)})
             assert [(v.visitor, v.source) for v in seen if v is not None] == [(VID, "browser"), (None, "browser")]
@@ -106,13 +106,13 @@ class TestVisitorOnVerdicts:
 class TestPushedVisitor:
     """Claims the collector pushes back with its reply to a batch of summaries carry the visitor."""
 
-    def serve(self, reply: Dict[str, Any], seen: List[Optional[reguard.Verdict]], flavor: str = "wsgi") -> Any:
+    def serve(self, reply: Dict[str, Any], seen: List[Optional[invarity.Verdict]], flavor: str = "wsgi") -> Any:
         transport = FakeTransport(server_reply=reply)
         if flavor == "wsgi":
-            mw = reguard.wsgi(recording_app(seen), key=KEY, collector="http://collector.test", transport=transport, **QUIET)
+            mw = invarity.wsgi(recording_app(seen), key=KEY, collector="http://collector.test", transport=transport, **QUIET)
             call_wsgi(mw, "GET", "/api/x", {"cookie": "_s=sid_reported_0123456789"})
         else:
-            mw = reguard.asgi(recording_asgi(seen), key=KEY, collector="http://collector.test", transport=transport, **QUIET)
+            mw = invarity.asgi(recording_asgi(seen), key=KEY, collector="http://collector.test", transport=transport, **QUIET)
             call_asgi(mw, "GET", "/api/x", {"cookie": "_s=sid_reported_0123456789"})
         mw.flush()  # the batch goes out; its reply is absorbed
         assert transport.batches()
@@ -121,8 +121,8 @@ class TestPushedVisitor:
 
     def test_the_sessions_visitor_then_the_addresss(self) -> None:
         for flavor in ("wsgi", "asgi"):
-            seen: List[Optional[reguard.Verdict]] = []
-            probe = reguard.wsgi(lambda e, s: [], key=KEY, collect={"requests": False}, **QUIET)
+            seen: List[Optional[invarity.Verdict]] = []
+            probe = invarity.wsgi(lambda e, s: [], key=KEY, collect={"requests": False}, **QUIET)
             hashed = probe.engine.visitor_hash(ADDRESS)
             reply = {"flagged": {"sessions": [{"sid": "sid_a", "claims": [REA], "vid": VID}], "visitors": [{"visitor": hashed, "claims": [CRAWL], "vid": OTHER}]}}
             mw = self.serve(reply, seen, flavor)
@@ -136,13 +136,13 @@ class TestPushedVisitor:
             assert got == [(VID, ["test.claim.rea", "test.claim.crawl"]), (OTHER, ["test.claim.crawl"]), (VID, ["test.claim.rea"]), None], flavor
 
     def test_a_session_without_a_valid_id_takes_the_addresss(self) -> None:
-        probe = reguard.wsgi(lambda e, s: [], key=KEY, collect={"requests": False}, **QUIET)
+        probe = invarity.wsgi(lambda e, s: [], key=KEY, collect={"requests": False}, **QUIET)
         hashed = probe.engine.visitor_hash(ADDRESS)
         for session_vid in (None, "vis_short", VID + "\n", 42):
             entry: Dict[str, Any] = {"sid": "sid_b", "claims": [REA]}
             if session_vid is not None:
                 entry["vid"] = session_vid
-            seen: List[Optional[reguard.Verdict]] = []
+            seen: List[Optional[invarity.Verdict]] = []
             mw = self.serve({"flagged": {"sessions": [entry], "visitors": [{"visitor": hashed, "claims": [CRAWL], "vid": OTHER}]}}, seen)
             call_wsgi(mw, "GET", "/api/x", {"cookie": "_s=sid_b", "x-forwarded-for": ADDRESS})
             call_wsgi(mw, "GET", "/api/x", {"cookie": "_s=sid_b"})
@@ -151,7 +151,7 @@ class TestPushedVisitor:
 
     def test_with_a_verdict_from_the_browser(self) -> None:
         sid = "sid_merged_0123456789"
-        seen: List[Optional[reguard.Verdict]] = []
+        seen: List[Optional[invarity.Verdict]] = []
         mw = self.serve({"flagged": {"sessions": [{"sid": sid, "claims": [REA], "vid": VID}]}}, seen)
         call_wsgi(mw, "GET", "/api/x", {"cookie": verdict_cookie(KEY, sid=sid)})  # the browser's verdict names no visitor
         call_wsgi(mw, "GET", "/api/x", {"cookie": verdict_cookie(KEY, sid=sid, visitor=OTHER)})
@@ -160,18 +160,18 @@ class TestPushedVisitor:
 
 
 # ---------------------------------------------------------------------------------------------
-# reguard.Client
+# invarity.Client
 # ---------------------------------------------------------------------------------------------
 
 
-def raises_api_error(fn: Callable[[], Any]) -> reguard.ApiError:
-    with pytest.raises(reguard.ApiError) as info:
+def raises_api_error(fn: Callable[[], Any]) -> invarity.ApiError:
+    with pytest.raises(invarity.ApiError) as info:
         fn()
     return info.value
 
 
-def raises_config_error(fn: Callable[[], Any]) -> reguard.ConfigError:
-    with pytest.raises(reguard.ConfigError) as info:
+def raises_config_error(fn: Callable[[], Any]) -> invarity.ConfigError:
+    with pytest.raises(invarity.ConfigError) as info:
         fn()
     return info.value
 
@@ -181,7 +181,7 @@ class TestClient:
         visitor = {"id": VID, "caught": True, "labels": ["reverse_engineering"], "firstSeen": "2026-12-01T00:00:00Z", "counts": {"catches": 1, "blocked": 0, "wouldBlock": 1, "returns": 0}}
         page = {"events": [{"id": "evt_7", "type": "visitor.caught", "created": 1, "site": "shop", "data": {"visitor": visitor}}], "next": "evt_7", "hasMore": False}
         api = ApiTransport(lambda url: (200, {"visitor": visitor}) if VISITORS in url else (200, page))
-        client = reguard.Client(key=KEY, collector="https://collector.test/_s/", transport=api)
+        client = invarity.Client(key=KEY, collector="https://collector.test/_s/", transport=api)
         assert client.visitor(VID) == visitor  # as the API sends it: camelCase keys and all
         assert client.events(after="evt_6", limit=10, types=["visitor.caught", "visitor.returned"]) == page
         assert client.events()["next"] == "evt_7"
@@ -195,24 +195,24 @@ class TestClient:
 
     def test_key_and_collector_defaults(self, monkeypatch: Any) -> None:
         api = ApiTransport()
-        monkeypatch.setenv("REGUARD_KEY", f"  {KEY}\n")
-        monkeypatch.setenv("REGUARD_COLLECTOR", "http://env.test/_s")
-        reguard.Client(transport=api).events()
+        monkeypatch.setenv("INVARITY_KEY", f"  {KEY}\n")
+        monkeypatch.setenv("INVARITY_COLLECTOR", "http://env.test/_s")
+        invarity.Client(transport=api).events()
         other = test_key("other")
-        reguard.Client(key=other, collector="http://given.test//", transport=api).events()
-        monkeypatch.delenv("REGUARD_COLLECTOR")
-        reguard.Client(transport=api).events()
+        invarity.Client(key=other, collector="http://given.test//", transport=api).events()
+        monkeypatch.delenv("INVARITY_COLLECTOR")
+        invarity.Client(transport=api).events()
         assert [(c["url"], c["headers"]["authorization"]) for c in api.calls] == [
             ("http://env.test/v1/events", f"Bearer {KEY}"),  # trimmed
             ("http://given.test/v1/events", f"Bearer {other}"),
-            ("https://api.reguard.site/v1/events", f"Bearer {KEY}"),
+            ("https://api.invarity.io/v1/events", f"Bearer {KEY}"),
         ]
-        assert isinstance(reguard.Client(timeout=2.5)._transport, HttpTransport)
-        assert reguard.Client(timeout=2.5)._transport.timeout == 2.5  # type: ignore[attr-defined]
+        assert isinstance(invarity.Client(timeout=2.5)._transport, HttpTransport)
+        assert invarity.Client(timeout=2.5)._transport.timeout == 2.5  # type: ignore[attr-defined]
 
     def test_query_strings_as_url_search_params_writes_them(self) -> None:
         api = ApiTransport()
-        client = reguard.Client(key=KEY, collector="https://c.test", transport=api)
+        client = invarity.Client(key=KEY, collector="https://c.test", transport=api)
         client.events(after="evt 1/2~*é&x=y", limit=0)
         client.events(after="", limit=10.0, types="visitor.caught")  # one type as a string
         client.events(after=None, types=[])
@@ -220,12 +220,12 @@ class TestClient:
 
     def test_refuses_what_isnt_a_visitor_id_before_calling(self, monkeypatch: Any) -> None:
         api = ApiTransport()
-        client = reguard.Client(key=KEY, transport=api)
+        client = invarity.Client(key=KEY, transport=api)
         for bad in ("_s-cookie-value", VID + "\n", VID[:-1], "", None, 12345):
             e = raises_api_error(lambda: client.visitor(bad))  # type: ignore[arg-type]
             assert (e.status, str(e)) == (400, "Not a visitor id: they look like vis_ followed by 22 characters.")
-        monkeypatch.delenv("REGUARD_KEY", raising=False)
-        assert raises_api_error(lambda: reguard.Client(transport=api).visitor("nope")).status == 400  # the id first, then the key
+        monkeypatch.delenv("INVARITY_KEY", raising=False)
+        assert raises_api_error(lambda: invarity.Client(transport=api).visitor("nope")).status == 400  # the id first, then the key
         assert api.calls == []
 
     def test_reports_the_apis_errors(self) -> None:
@@ -238,10 +238,10 @@ class TestClient:
             "f": (403, b""),
         }
         for k, (status, body) in answers.items():
-            client = reguard.Client(key=KEY, transport=ApiTransport(lambda url, a=(status, body): a))
+            client = invarity.Client(key=KEY, transport=ApiTransport(lambda url, a=(status, body): a))
             e = raises_api_error(client.events)
             assert e.status == status
-            assert str(e) == e.message == (body["error"] if k == "a" else f"Reguard's API answered {status}")
+            assert str(e) == e.message == (body["error"] if k == "a" else f"Invarity's API answered {status}")
 
     def test_unreachable_and_timeouts(self) -> None:
         def refuse(*args: Any) -> Any:
@@ -250,36 +250,36 @@ class TestClient:
         def slow(*args: Any) -> Any:
             raise socket.timeout("no answer within 10 s")
 
-        e = raises_api_error(lambda: reguard.Client(key=KEY, transport=refuse).visitor(VID))
-        assert e.status == 0 and str(e).startswith("Reguard's API can't be reached: ") and "Connection refused" in str(e)
+        e = raises_api_error(lambda: invarity.Client(key=KEY, transport=refuse).visitor(VID))
+        assert e.status == 0 and str(e).startswith("Invarity's API can't be reached: ") and "Connection refused" in str(e)
         assert isinstance(e.__cause__, ConnectionRefusedError)
-        e = raises_api_error(lambda: reguard.Client(key=KEY, transport=slow).events())
-        assert (e.status, str(e)) == (0, "Reguard's API can't be reached: no answer within 10 s")
+        e = raises_api_error(lambda: invarity.Client(key=KEY, transport=slow).events())
+        assert (e.status, str(e)) == (0, "Invarity's API can't be reached: no answer within 10 s")
 
     def test_without_a_key(self, monkeypatch: Any) -> None:
         api = ApiTransport()
-        monkeypatch.delenv("REGUARD_KEY", raising=False)
-        for client in (reguard.Client(transport=api), reguard.Client(key="  ", transport=api)):
+        monkeypatch.delenv("INVARITY_KEY", raising=False)
+        for client in (invarity.Client(transport=api), invarity.Client(key="  ", transport=api)):
             for call in (lambda: client.visitor(VID), client.events):
                 e = raises_api_error(call)
-                assert (e.status, str(e)) == (0, "No site key: pass key= or set REGUARD_KEY.")
+                assert (e.status, str(e)) == (0, "No site key: pass key= or set INVARITY_KEY.")
         assert api.calls == []
         # An empty key counts as unset, as in Node and Go: the environment's is used.
-        monkeypatch.setenv("REGUARD_KEY", KEY)
-        reguard.Client(key="", transport=api).events()
+        monkeypatch.setenv("INVARITY_KEY", KEY)
+        invarity.Client(key="", transport=api).events()
         assert api.calls[-1]["headers"]["authorization"] == f"Bearer {KEY}"
 
     def test_keys_that_arent_site_keys(self, monkeypatch: Any) -> None:
-        for bad in ("nope nope", "bare_secret-123", "rgk.shop.v1", "rgk.shop.vx.secret"):
-            e = raises_config_error(lambda: reguard.Client(key=bad))
+        for bad in ("nope nope", "bare_secret-123", "ivk.shop.v1", "ivk.shop.vx.secret"):
+            e = raises_config_error(lambda: invarity.Client(key=bad))
             assert (e.option, e.code) == ("key", "invalid_value") and bad not in str(e)
-        e = raises_config_error(lambda: reguard.Client(key=123))  # type: ignore[arg-type]
+        e = raises_config_error(lambda: invarity.Client(key=123))  # type: ignore[arg-type]
         assert (e.option, e.code) == ("key", "invalid_type")
         # From the environment, as the middleware treats it: nothing raises until a call.
-        monkeypatch.setenv("REGUARD_KEY", "bare_secret-0123456789")
+        monkeypatch.setenv("INVARITY_KEY", "bare_secret-0123456789")
         api = ApiTransport()
-        e = raises_api_error(reguard.Client(transport=api).events)
-        assert e.status == 0 and "REGUARD_KEY isn't a site key" in str(e) and "bare_secret-0123456789" not in str(e)
+        e = raises_api_error(invarity.Client(transport=api).events)
+        assert e.status == 0 and "INVARITY_KEY isn't a site key" in str(e) and "bare_secret-0123456789" not in str(e)
         assert api.calls == []
 
     def test_options_are_checked(self) -> None:
@@ -291,25 +291,25 @@ class TestClient:
             ({"timeout": "5"}, "timeout", "invalid_type"),
             ({"transport": "http"}, "transport", "invalid_type"),
         ):
-            e = raises_config_error(lambda: reguard.Client(key=KEY, **kwargs))
+            e = raises_config_error(lambda: invarity.Client(key=KEY, **kwargs))
             assert (e.option, e.code) == (option, code), kwargs
 
     def test_answers_that_arent_json(self) -> None:
-        client = reguard.Client(key=KEY, transport=ApiTransport(lambda url: (200, b"collector says hi")))
+        client = invarity.Client(key=KEY, transport=ApiTransport(lambda url: (200, b"collector says hi")))
         assert client.events() == {}  # as Node: the body as far as it goes
         assert client.visitor(VID) is None
 
     def test_repr_and_pickling(self) -> None:
-        client = reguard.Client(key=KEY, collector="https://c.test/_s")
-        assert repr(client) == "reguard.Client(site='shop', collector='https://c.test')" and KEY.split(".")[-1] not in repr(client)
-        e = pickle.loads(pickle.dumps(reguard.ApiError(401, "rotated")))
-        assert (type(e), e.status, str(e)) == (reguard.ApiError, 401, "rotated")
-        w = pickle.loads(pickle.dumps(reguard.WebhookError("expired", "too old")))
-        assert (type(w), w.code, str(w)) == (reguard.WebhookError, "expired", "too old")
+        client = invarity.Client(key=KEY, collector="https://c.test/_s")
+        assert repr(client) == "invarity.Client(site='shop', collector='https://c.test')" and KEY.split(".")[-1] not in repr(client)
+        e = pickle.loads(pickle.dumps(invarity.ApiError(401, "rotated")))
+        assert (type(e), e.status, str(e)) == (invarity.ApiError, 401, "rotated")
+        w = pickle.loads(pickle.dumps(invarity.WebhookError("expired", "too old")))
+        assert (type(w), w.code, str(w)) == (invarity.WebhookError, "expired", "too old")
 
 
 class StandInApi:
-    """Reguard's visitors API over real HTTP: the site key checked, an optional delay."""
+    """Invarity's visitors API over real HTTP: the site key checked, an optional delay."""
 
     def __init__(self, key: str) -> None:
         self.delay = 0.0
@@ -329,7 +329,7 @@ class StandInApi:
                 try:
                     time.sleep(outer.delay)
                     if self.headers.get("authorization") != f"Bearer {key}":
-                        status, body = 401, {"error": "Send your site key: Authorization: Bearer rgk.…"}
+                        status, body = 401, {"error": "Send your site key: Authorization: Bearer ivk.…"}
                     elif self.path.startswith(VISITORS):
                         status, body = 200, {"visitor": {"id": self.path[len(VISITORS) :], "caught": False}}
                     else:
@@ -369,23 +369,23 @@ def stand_in() -> Iterator[StandInApi]:
 
 class TestOverHttp:
     def test_the_default_transport(self, stand_in: StandInApi) -> None:
-        client = reguard.Client(key=KEY, collector=stand_in.url + "/_s")
+        client = invarity.Client(key=KEY, collector=stand_in.url + "/_s")
         assert client.visitor(VID) == {"id": VID, "caught": False}
         assert client.events(after="evt_3", types=["ping"])["query"] == "after=evt_3&type=ping"
-        e = raises_api_error(reguard.Client(key=test_key("shop"), collector=stand_in.url).events)
-        assert (e.status, str(e)) == (401, "Send your site key: Authorization: Bearer rgk.…")
+        e = raises_api_error(invarity.Client(key=test_key("shop"), collector=stand_in.url).events)
+        assert (e.status, str(e)) == (401, "Send your site key: Authorization: Bearer ivk.…")
 
     def test_timeouts_and_refused_connections(self, stand_in: StandInApi) -> None:
         stand_in.delay = 0.6
         started = time.monotonic()
-        e = raises_api_error(lambda: reguard.Client(key=KEY, collector=stand_in.url, timeout=0.2).visitor(VID))
-        assert (e.status, str(e)) == (0, "Reguard's API can't be reached: no answer within 0.2 s")
+        e = raises_api_error(lambda: invarity.Client(key=KEY, collector=stand_in.url, timeout=0.2).visitor(VID))
+        assert (e.status, str(e)) == (0, "Invarity's API can't be reached: no answer within 0.2 s")
         assert time.monotonic() - started < 0.55
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
-        e = raises_api_error(reguard.Client(key=KEY, collector=f"http://127.0.0.1:{port}").events)
-        assert e.status == 0 and str(e).startswith("Reguard's API can't be reached: ")
+        e = raises_api_error(invarity.Client(key=KEY, collector=f"http://127.0.0.1:{port}").events)
+        assert e.status == 0 and str(e).startswith("Invarity's API can't be reached: ")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -395,7 +395,7 @@ class TestOverHttp:
 
 class TestOnTheMiddleware:
     def test_with_the_middlewares_key_collector_timeout_and_transport(self) -> None:
-        for make in (reguard.wsgi, reguard.asgi):
+        for make in (invarity.wsgi, invarity.asgi):
             api = ApiTransport()
             mw: Any = make(lambda *a: None, key=KEY, collector="http://collector.test/_s", transport=api, timeout=3, collect={"requests": False}, **QUIET)  # type: ignore[operator]
             assert mw.visitor(VID) == {"id": VID, "caught": False}
@@ -406,15 +406,15 @@ class TestOnTheMiddleware:
             assert client is mw.engine.client() and client._transport is api and client._timeout == 3.0
             assert raises_api_error(lambda: mw.visitor("not-a-visitor")).status == 400
             mw.close()
-        mw = reguard.wsgi(lambda e, s: [], key=KEY, timeout=4, collect={"requests": False}, **QUIET)
+        mw = invarity.wsgi(lambda e, s: [], key=KEY, timeout=4, collect={"requests": False}, **QUIET)
         assert mw.engine.client()._transport is mw.engine.transport  # the summaries' keep-alive pool
 
-    def test_says_so_when_reguard_is_off(self, monkeypatch: Any) -> None:
-        monkeypatch.delenv("REGUARD_KEY", raising=False)
-        for mw in (reguard.wsgi(lambda e, s: [], **QUIET), reguard.asgi(lambda *a: None, **QUIET), reguard.wsgi(lambda e, s: [], key="nope nope", **QUIET)):  # type: ignore[arg-type]
+    def test_says_so_when_invarity_is_off(self, monkeypatch: Any) -> None:
+        monkeypatch.delenv("INVARITY_KEY", raising=False)
+        for mw in (invarity.wsgi(lambda e, s: [], **QUIET), invarity.asgi(lambda *a: None, **QUIET), invarity.wsgi(lambda e, s: [], key="nope nope", **QUIET)):  # type: ignore[arg-type]
             for call in (lambda: mw.visitor(VID), mw.events):
                 e = raises_api_error(call)
-                assert (e.status, str(e)) == (0, "Reguard is off here: no valid REGUARD_KEY.")
+                assert (e.status, str(e)) == (0, "Invarity is off here: no valid INVARITY_KEY.")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -422,7 +422,7 @@ class TestOnTheMiddleware:
 # ---------------------------------------------------------------------------------------------
 
 T = 1_800_000_000
-SECRET = "rgwh_test"
+SECRET = "ivwh_test"
 EVENT = {"id": "evt_1", "type": "visitor.caught", "created": T, "site": "shop", "data": {"visitor": {"id": VID}}}
 BODY = json.dumps(EVENT)
 
@@ -431,8 +431,8 @@ def verify(payload: Any, header: Any, secret: Any = SECRET, **options: Any) -> s
     """"ok", or the WebhookError's code."""
     options.setdefault("now", T)
     try:
-        event = reguard.verify_webhook(payload, header, secret, **options)
-    except reguard.WebhookError as e:
+        event = invarity.verify_webhook(payload, header, secret, **options)
+    except invarity.WebhookError as e:
         return e.code
     assert isinstance(event, dict) and isinstance(event["id"], str)
     return "ok"
@@ -441,26 +441,26 @@ def verify(payload: Any, header: Any, secret: Any = SECRET, **options: Any) -> s
 class TestVerifyWebhook:
     def test_returns_the_event_when_the_signature_checks_out(self, monkeypatch: Any) -> None:
         sig = sign_webhook(SECRET, BODY)
-        assert reguard.verify_webhook(BODY, sig, SECRET) == EVENT
+        assert invarity.verify_webhook(BODY, sig, SECRET) == EVENT
         raw = BODY.encode()
         for payload in (raw, bytearray(raw), memoryview(raw)):
-            assert reguard.verify_webhook(payload, sig, SECRET) == EVENT
-        assert reguard.verify_webhook(BODY, [sig, "t=1,v1=" + "0" * 64], SECRET) == EVENT  # repeated headers: the first
-        assert reguard.verify_webhook(BODY, sig.encode("latin-1"), SECRET) == EVENT  # an ASGI header value
-        assert reguard.verify_webhook(BODY, sign_webhook(b"rgwh_bytes", BODY), b"rgwh_bytes") == EVENT
-        monkeypatch.setenv("REGUARD_WEBHOOK_SECRET", "rgwh_env")
-        assert reguard.verify_webhook(BODY, sign_webhook("rgwh_env", BODY)) == EVENT
+            assert invarity.verify_webhook(payload, sig, SECRET) == EVENT
+        assert invarity.verify_webhook(BODY, [sig, "t=1,v1=" + "0" * 64], SECRET) == EVENT  # repeated headers: the first
+        assert invarity.verify_webhook(BODY, sig.encode("latin-1"), SECRET) == EVENT  # an ASGI header value
+        assert invarity.verify_webhook(BODY, sign_webhook(b"ivwh_bytes", BODY), b"ivwh_bytes") == EVENT
+        monkeypatch.setenv("INVARITY_WEBHOOK_SECRET", "ivwh_env")
+        assert invarity.verify_webhook(BODY, sign_webhook("ivwh_env", BODY)) == EVENT
         # An empty secret counts as unset, as in Node and Go: the environment's is used.
-        assert reguard.verify_webhook(BODY, sign_webhook("rgwh_env", BODY), "") == EVENT
-        monkeypatch.delenv("REGUARD_WEBHOOK_SECRET")
+        assert invarity.verify_webhook(BODY, sign_webhook("ivwh_env", BODY), "") == EVENT
+        monkeypatch.delenv("INVARITY_WEBHOOK_SECRET")
         assert verify(BODY, sig, "", now=None) == "missing_secret"
 
     def test_refuses_tampered_replayed_and_unsigned_deliveries(self, monkeypatch: Any) -> None:
-        monkeypatch.delenv("REGUARD_WEBHOOK_SECRET", raising=False)
+        monkeypatch.delenv("INVARITY_WEBHOOK_SECRET", raising=False)
         sig = sign_webhook(SECRET, BODY, T)
         assert verify(BODY, sig) == "ok"
         assert verify(BODY.replace("evt_1", "evt_2"), sig) == "bad_signature"
-        assert verify(BODY, sig, "rgwh_other") == "bad_signature"
+        assert verify(BODY, sig, "ivwh_other") == "bad_signature"
         assert verify(BODY + " ", sig) == "bad_signature"  # the raw body, byte for byte
         assert [verify(BODY, sig, now=T + d) for d in (300, 301, -300, -301)] == ["ok", "expired", "ok", "expired"]
         assert [verify(BODY, sig, now=T + 86_400, tolerance=t) for t in (0, -1, 86_400, 86_399)] == ["ok", "ok", "ok", "expired"]
@@ -488,7 +488,7 @@ class TestVerifyWebhook:
         assert verify(BODY, f"t={T},v1={'0' * 64}") == "bad_signature"
 
     def test_checks_run_in_order(self, monkeypatch: Any) -> None:
-        monkeypatch.delenv("REGUARD_WEBHOOK_SECRET", raising=False)
+        monkeypatch.delenv("INVARITY_WEBHOOK_SECRET", raising=False)
         stale = "t=1," + "v1=" + "0" * 64
         assert verify(BODY, None, None) == "missing_secret"  # the secret first
         assert verify(BODY, "garbage", "") == "missing_secret"
@@ -507,8 +507,8 @@ class TestVerifyWebhook:
         assert verify(deep, sign_webhook(SECRET, deep, T)) == "bad_payload"
 
     def test_the_expired_message(self) -> None:
-        with pytest.raises(reguard.WebhookError) as info:
-            reguard.verify_webhook(BODY, sign_webhook(SECRET, BODY, T), SECRET, now=T + 301)
+        with pytest.raises(invarity.WebhookError) as info:
+            invarity.verify_webhook(BODY, sign_webhook(SECRET, BODY, T), SECRET, now=T + 301)
         assert str(info.value) == "The delivery is signed 301 s from now, more than the 300 s allowed (a replay, or a clock that's off)."
 
 
@@ -520,10 +520,10 @@ class TestTestingHelpers:
         assert sign_webhook(SECRET, BODY.encode(), T) == header
         fresh = int(sign_webhook(SECRET, BODY).split(",")[0][2:])  # default: now
         assert abs(fresh - time.time()) <= 2
-        both = sign_webhook([SECRET, "rgwh_old"], BODY, T)
+        both = sign_webhook([SECRET, "ivwh_old"], BODY, T)
         assert both.startswith(header + ",v1=") and len(both.split(",")) == 3
-        assert verify(BODY, both, "rgwh_old") == "ok"
-        assert reguard.testing.__all__ == ["test_key", "claim", "verdict_cookie", "sign_webhook"]
+        assert verify(BODY, both, "ivwh_old") == "ok"
+        assert invarity.testing.__all__ == ["test_key", "claim", "verdict_cookie", "sign_webhook"]
 
     def test_verdict_cookie_names_the_visitor_last(self) -> None:
         cookie = verdict_cookie(KEY, claims=[claim("reverse_engineering")], sid="sid_v", issued_at=T * 1000, visitor=VID)

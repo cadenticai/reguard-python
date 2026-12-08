@@ -171,7 +171,7 @@ class FakeTransport:
 
 class ApiTransport:
     """
-    Answers like Reguard's visitors API, recording each call: ``answer(url) -> (status, body)``, the body
+    Answers like Invarity's visitors API, recording each call: ``answer(url) -> (status, body)``, the body
     as JSON (or raw bytes). By default a clean visitor for /v1/visitors/<id> and an empty events page.
     """
 
@@ -200,7 +200,7 @@ class Seen:
 
 
 class StandInCollector:
-    """A stand-in for api.reguard.site over real HTTP (keep-alive), recording what reaches it."""
+    """A stand-in for api.invarity.io over real HTTP (keep-alive), recording what reaches it."""
 
     def __init__(self) -> None:
         self.seen: List[Seen] = []
@@ -219,7 +219,7 @@ class StandInCollector:
                 body = self.rfile.read(length) if length else b""
                 outer.seen.append(Seen(self.command, self.path, {k.lower(): v for k, v in self.headers.items()}, body))
                 if self.path == "/_s/sdk.js":
-                    payload = [b"/* reguard ", b"sdk */"]
+                    payload = [b"/* invarity ", b"sdk */"]
                     self.send_response(200)
                     self.send_header("content-type", "text/javascript; charset=utf-8")
                     self.send_header("cache-control", "public, max-age=300")
@@ -299,7 +299,7 @@ _loggers = itertools.count()
 
 def test_logger() -> Tuple[logging.Logger, Lines]:
     """A logger of its own (so once-per-logger messages show again), with what it logged."""
-    logger = logging.getLogger(f"reguard-test-{next(_loggers)}")
+    logger = logging.getLogger(f"invarity-test-{next(_loggers)}")
     logger.setLevel(logging.DEBUG)
     logger.propagate = False
     lines = Lines()

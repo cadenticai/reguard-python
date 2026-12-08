@@ -3,15 +3,15 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "reguard"
-version = "0.12.0"
-description = "Reguard for your Python server: one WSGI, ASGI or Django middleware serves /_s/*, adds the script tag, verifies verdicts, can block, and sends request summaries (hashes and shapes only)."
+name = "invarity"
+version = "0.15.0"
+description = "Invarity for your Python server: one WSGI, ASGI or Django middleware serves /_s/*, adds the script tag, verifies verdicts, can block, and sends request summaries (hashes and shapes only)."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.9"
-authors = [{ name = "Reguard" }]
-keywords = ["reguard", "bot detection", "scraping", "reverse engineering", "middleware", "wsgi", "asgi", "django", "flask", "fastapi"]
+authors = [{ name = "Invarity" }]
+keywords = ["invarity", "bot detection", "scraping", "reverse engineering", "middleware", "wsgi", "asgi", "django", "flask", "fastapi"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Framework :: Django",
@@ -35,16 +35,16 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://reguard.site/"
-Documentation = "https://reguard.site/docs/python/"
-Source = "https://github.com/cadenticai/reguard-python"
-Changelog = "https://reguard.site/docs/changelog/"
+Homepage = "https://invarity.io/"
+Documentation = "https://invarity.io/docs/python/"
+Source = "https://github.com/cadenticai/invarity-python"
+Changelog = "https://invarity.io/docs/changelog/"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/reguard"]
+packages = ["src/invarity"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/reguard", "tests/*.py", "README.md", "LICENSE", "pyproject.toml"]
+include = ["src/invarity", "tests/*.py", "README.md", "LICENSE", "pyproject.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

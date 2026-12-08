@@ -13,11 +13,11 @@ from typing import Any, Dict, Iterable, Iterator, List, Optional
 
 import pytest
 
-import reguard
-from reguard._config import ConfigError, check_options
-from reguard._engine import PAGE_CSP, PAGE_STYLE, PAGE_STYLE_HASH, answer_host, default_answer, sends_retry_after
-from reguard._wsgi import request_from_environ
-from reguard.testing import claim, test_key, verdict_cookie
+import invarity
+from invarity._config import ConfigError, check_options
+from invarity._engine import PAGE_CSP, PAGE_STYLE, PAGE_STYLE_HASH, answer_host, default_answer, sends_retry_after
+from invarity._wsgi import request_from_environ
+from invarity.testing import claim, test_key, verdict_cookie
 from helpers import FakeTransport, call_asgi, call_wsgi, make_environ
 
 VID = "vis_" + "Ab3-_" * 4 + "xy"
@@ -56,11 +56,11 @@ class TestDefaultAnswers:
     def test_json_for_everything_else_a_stable_code_and_the_reference_when_there_is_one(self) -> None:
         assert json.loads(default_answer("flagged", False, {"visitor": VID}).body) == {
             "error": "This visit was blocked. This site doesn't let automated tools copy it.",
-            "code": "reguard.blocked",
+            "code": "invarity.blocked",
             "reference": VID,
         }
         assert "reference" not in json.loads(default_answer("flagged", False).body)
-        assert json.loads(default_answer("pace", False, {"visitor": VID}).body) == {"error": "Too many requests. Try again in a moment.", "code": "reguard.pace"}
+        assert json.loads(default_answer("pace", False, {"visitor": VID}).body) == {"error": "Too many requests. Try again in a moment.", "code": "invarity.pace"}
         assert default_answer("pace", False).csp is None
 
     def test_require_and_pace_pages_share_the_design_without_the_persons_way_out(self) -> None:
@@ -149,7 +149,7 @@ async def asgi_site(scope: Dict[str, Any], receive: Any, send: Any) -> None:
 def serve(flavor: str, **options: Any) -> Any:
     opts: Dict[str, Any] = dict(key=KEY, collector="http://collector.test", logger=False, flush_interval=3600, transport=FakeTransport())
     opts.update(options)
-    mw = reguard.wsgi(site, **opts) if flavor == "wsgi" else reguard.asgi(asgi_site, **opts)
+    mw = invarity.wsgi(site, **opts) if flavor == "wsgi" else invarity.asgi(asgi_site, **opts)
     OPENED.append(mw)
     return mw
 
@@ -172,12 +172,12 @@ class TestInTheMiddleware:
     def test_a_site_that_keeps_block_status_429_still_gets_its_retry_after(self, flavor: str) -> None:
         res = call(flavor, serve(flavor, block={"status": 429}), {"accept": "application/json"})
         assert (res.status, res.get("retry-after"), res.get("cache-control")) == (429, "120", "no-store")
-        assert res.json() == {"error": "This visit was blocked. This site doesn't let automated tools copy it.", "code": "reguard.blocked", "reference": VID}
+        assert res.json() == {"error": "This visit was blocked. This site doesn't let automated tools copy it.", "code": "invarity.blocked", "reference": VID}
         assert res.get("content-security-policy") is None and res.get("x-robots-tag") is None  # JSON is no page
 
     @pytest.mark.parametrize("flavor", ["wsgi", "asgi"])
     def test_the_contact_on_the_page_also_when_respond_falls_back(self, flavor: str) -> None:
-        def silent(request: Any, d: reguard.Decision) -> Any:
+        def silent(request: Any, d: invarity.Decision) -> Any:
             return None  # answers nothing: the default answer goes out
 
         for block in ({"contact": "help@shop.example"}, {"contact": "help@shop.example", "respond": silent}):

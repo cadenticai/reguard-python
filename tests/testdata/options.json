@@ -18,19 +18,19 @@
       "node": "key",
       "python": "key",
       "go": "Key",
-      "notes": "string; default env REGUARD_KEY"
+      "notes": "string; default env INVARITY_KEY"
     },
     {
       "node": "previousKey",
       "python": "previous_key",
       "go": "PreviousKey",
-      "notes": "string; default env REGUARD_KEY_PREVIOUS"
+      "notes": "string; default env INVARITY_KEY_PREVIOUS"
     },
     {
       "node": "collector",
       "python": "collector",
       "go": "Collector",
-      "notes": "URL; default env REGUARD_COLLECTOR or https://api.reguard.site"
+      "notes": "URL; default env INVARITY_COLLECTOR or https://api.invarity.io"
     },
     {
       "node": "inject",
@@ -114,31 +114,31 @@
       "node": "block.requireGraceMs",
       "python": "block.require_grace",
       "go": "Block.RequireGrace",
-      "notes": "Node ms (0-600000, default 15000); Python seconds; Go Duration (reguard.None for 0)"
+      "notes": "Node ms (0-600000, default 15000); Python seconds; Go Duration (invarity.None for 0)"
     },
     {
       "node": "block.requireGraceRequests",
       "python": "block.require_grace_requests",
       "go": "Block.RequireGraceRequests",
-      "notes": "int 0-100000, default 30; Go reguard.None for 0"
+      "notes": "int 0-100000, default 30; Go invarity.None for 0"
     },
     {
       "node": "block.requireGracePages",
       "python": "block.require_grace_pages",
       "go": "Block.RequireGracePages",
-      "notes": "int 0-1000, default 3; Go reguard.None for 0"
+      "notes": "int 0-1000, default 3; Go invarity.None for 0"
     },
     {
       "node": "block.requireRefreshRequests",
       "python": "block.require_refresh_requests",
       "go": "Block.RequireRefreshRequests",
-      "notes": "int 0-100000, default 30; Go reguard.None for 0"
+      "notes": "int 0-100000, default 30; Go invarity.None for 0"
     },
     {
       "node": "block.requireRefreshMs",
       "python": "block.require_refresh",
       "go": "Block.RequireRefresh",
-      "notes": "Node ms (0-600000, default 10000); Python seconds; Go Duration (reguard.None for 0)"
+      "notes": "Node ms (0-600000, default 10000); Python seconds; Go Duration (invarity.None for 0)"
     },
     {
       "node": "block.pace",
@@ -276,7 +276,7 @@
       "node": "debug",
       "python": "debug",
       "go": "Debug",
-      "notes": "bool; default env REGUARD_DEBUG=1"
+      "notes": "bool; default env INVARITY_DEBUG=1"
     },
     {
       "node": "logger",

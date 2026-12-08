@@ -1,5 +1,5 @@
 """
-reguard 0.10.1, mirroring packages/node/test/v0101.test.ts: claims about an address never touch a
+0.10.1, mirroring packages/node/test/v0101.test.ts: claims about an address never touch a
 person's browser, an IPv6 address counts by its /64, case- and backslash-safe protections, a tool's
 request summarized at once, a key-less passthrough that keeps verdicts, hints for block options given
 at the top level, "1 request". And the Python fixes: /_s/* answers without the collector's Date and
@@ -18,18 +18,18 @@ from typing import Any, Dict, Iterable, Iterator, List, Optional, Tuple
 
 import pytest
 
-import reguard
-from reguard._config import ConfigError, check_options
-from reguard._shared import now_ms
-from reguard._wsgi import request_from_environ
-from reguard.testing import claim, test_key, verdict_cookie
+import invarity
+from invarity._config import ConfigError, check_options
+from invarity._shared import now_ms
+from invarity._wsgi import request_from_environ
+from invarity.testing import claim, test_key, verdict_cookie
 from helpers import FakeTransport, call_asgi, call_wsgi, make_environ, make_scope, test_logger, wait_until
 
 KEY = test_key("shop")
 CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
 PERSON = {"user-agent": CHROME, "accept-language": "en-US,en;q=0.9", "sec-fetch-dest": "document", "sec-fetch-mode": "navigate", "accept": "text/html"}
 CURL = {"user-agent": "curl/8.7.1"}
-SCRIPT = b"/* reguard */" + b"x" * 5000
+SCRIPT = b"/* invarity */" + b"x" * 5000
 
 OPENED: List[Any] = []
 
@@ -76,7 +76,7 @@ def serve(flavor: str = "wsgi", app: Any = site, **options: Any) -> Any:
     if "transport" not in options:
         opts["transport"] = FakeTransport()
     opts.update(options)
-    mw = reguard.wsgi(app, **opts) if flavor == "wsgi" else reguard.asgi(as_asgi(app) if app is site else app, **opts)
+    mw = invarity.wsgi(app, **opts) if flavor == "wsgi" else invarity.asgi(as_asgi(app) if app is site else app, **opts)
     OPENED.append(mw)
     return mw
 
@@ -91,7 +91,7 @@ def flagging(visitor: str) -> Dict[str, Any]:
 
 
 def visitor_hash(address: str) -> str:
-    return reguard.wsgi(site, key=KEY, logger=False, collect={"requests": False}).engine.visitor_hash(address)
+    return invarity.wsgi(site, key=KEY, logger=False, collect={"requests": False}).engine.visitor_hash(address)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -165,7 +165,7 @@ class TestIPv6:
         mw = serve(transport=transport)
         for a in ("2001:db8:1:2::5", "2001:db8:1:2::6"):
             call_wsgi(mw, "GET", "/_s/sdk.js", {"x-forwarded-for": a})
-        sent = [c["headers"]["x-reguard-visitor"] for c in transport.calls if "/_s/sdk.js" in c["url"]]
+        sent = [c["headers"]["x-invarity-visitor"] for c in transport.calls if "/_s/sdk.js" in c["url"]]
         assert len(sent) == 2 and sent[0] == sent[1]
         call_wsgi(mw, "GET", "/.env", {"x-forwarded-for": "2001:db8:1:2::7", **CURL})
         mw.flush()
@@ -263,33 +263,33 @@ class TestWithoutAKey:
         seen: List[Any] = []
 
         def app(environ: Dict[str, Any], start_response: Any) -> Iterable[bytes]:
-            seen.append((reguard.verdict(environ), reguard.decision(environ)))
+            seen.append((invarity.verdict(environ), invarity.decision(environ)))
             start_response("200 OK", [("Content-Type", "application/json")])
             return [b"{}"]
 
-        inner = reguard.wsgi(app, key="", logger=False)
+        inner = invarity.wsgi(app, key="", logger=False)
         outer = serve(app=inner, collect={"requests": False}, block={"dry_run": True})
         call_wsgi(outer, "GET", "/api/x", {"cookie": verdict_cookie(KEY, claims=[claim("reverse_engineering")], sid="sid_outer_0123456789")})
         v, d = seen[0]
         assert v is not None and v.sid == "sid_outer_0123456789" and d is not None and d.reason == "flagged"
         alone = call_wsgi(inner, "GET", "/api/x")  # by itself it still sets the slots, to None
-        assert alone.extra["reguard.verdict"] is None and alone.extra["reguard.decision"] is None
+        assert alone.extra["invarity.verdict"] is None and alone.extra["invarity.decision"] is None
 
     def test_asgi(self) -> None:
         seen: List[Any] = []
 
         async def app(scope: Dict[str, Any], receive: Any, send: Any) -> None:
-            seen.append((reguard.verdict(scope), scope["state"]["reguard"], scope["reguard.decision"]))
+            seen.append((invarity.verdict(scope), scope["state"]["invarity"], scope["invarity.decision"]))
             await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/json")]})
             await send({"type": "http.response.body", "body": b"{}"})
 
-        inner = reguard.asgi(app, key="", logger=False)
+        inner = invarity.asgi(app, key="", logger=False)
         outer = serve("asgi", app=inner, collect={"requests": False}, block={"dry_run": True})
         call_asgi(outer, "GET", "/api/x", {"cookie": verdict_cookie(KEY, claims=[claim("reverse_engineering")], sid="sid_outer_0123456789")})
         v, state, d = seen[0]
         assert v is not None and v.sid == "sid_outer_0123456789" and state is v and d is not None and d.reason == "flagged"
         scope = call_asgi(inner, "GET", "/api/x").extra
-        assert scope["reguard"] is None and scope["state"]["reguard"] is None and scope["reguard.decision"] is None
+        assert scope["invarity"] is None and scope["state"]["invarity"] is None and scope["invarity.decision"] is None
 
 
 # ---------------------------------------------------------------------------------------------
@@ -393,7 +393,7 @@ class TestTheScriptThroughThePythonProxy:
         zipped = call(mw, "GET", "/_s/sdk.js", {"accept-encoding": "gzip, deflate, br"})
         assert collector.seen[-1]["accept-encoding"] == "gzip, deflate, br"
         assert (zipped.status, zipped.get("content-encoding"), zipped.get("vary")) == (200, "gzip", "Accept-Encoding")
-        assert gzip.decompress(zipped.body) == SCRIPT and len(zipped.body) < len(SCRIPT) / 4  # as Reguard encoded it
+        assert gzip.decompress(zipped.body) == SCRIPT and len(zipped.body) < len(SCRIPT) / 4  # as Invarity encoded it
         assert zipped.get("content-length") == str(len(zipped.body))
         plain = call(mw, "GET", "/_s/sdk.js")
         assert collector.seen[-1]["accept-encoding"] == "identity"  # http.client's own

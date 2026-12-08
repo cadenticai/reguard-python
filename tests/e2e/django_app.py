@@ -1,6 +1,6 @@
 """
-A one-file Django project with reguard.django.ReguardMiddleware in settings.MIDDLEWARE (options in
-settings.REGUARD): --wsgi (wsgiref, threaded) or --asgi (uvicorn).
+A one-file Django project with invarity.django.InvarityMiddleware in settings.MIDDLEWARE (options in
+settings.INVARITY): --wsgi (wsgiref, threaded) or --asgi (uvicorn).
 """
 from __future__ import annotations
 
@@ -12,15 +12,15 @@ from typing import Any
 import django
 from django.conf import settings
 
-from common import OPTIONS, PAGE, forged_json, ready, reguard, stats_json, verdict_json
+from common import OPTIONS, PAGE, forged_json, invarity, ready, stats_json, verdict_json
 
 settings.configure(
     DEBUG=False,
     ALLOWED_HOSTS=["*"],
     ROOT_URLCONF=__name__,
     SECRET_KEY="e2e-not-a-secret",
-    MIDDLEWARE=["reguard.django.ReguardMiddleware"],
-    REGUARD=OPTIONS,
+    MIDDLEWARE=["invarity.django.InvarityMiddleware"],
+    INVARITY=OPTIONS,
     INSTALLED_APPS=[],
     USE_TZ=True,
 )
@@ -39,8 +39,8 @@ def as_json(body: bytes) -> HttpResponse:
 
 
 def api_verdict(request: HttpRequest) -> HttpResponse:
-    assert request.reguard is reguard.verdict(request)  # type: ignore[attr-defined]
-    return as_json(verdict_json(request.reguard))  # type: ignore[attr-defined]
+    assert request.invarity is invarity.verdict(request)  # type: ignore[attr-defined]
+    return as_json(verdict_json(request.invarity))  # type: ignore[attr-defined]
 
 
 urlpatterns = [

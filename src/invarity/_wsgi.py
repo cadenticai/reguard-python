@@ -1,10 +1,10 @@
 """
-WSGI: Flask, Pyramid, Bottle, Falcon and any other WSGI app (Django: use reguard.django.ReguardMiddleware).
+WSGI: Flask, Pyramid, Bottle, Falcon and any other WSGI app (Django: use invarity.django.InvarityMiddleware).
 
-    app.wsgi_app = reguard.wsgi(app.wsgi_app)            # Flask
+    app.wsgi_app = invarity.wsgi(app.wsgi_app)            # Flask
 
-The verdict is at ``environ["reguard.verdict"]`` and, in a dry run, the decision at
-``environ["reguard.decision"]``; or use ``reguard.verdict(request)`` and ``reguard.decision(request)``.
+The verdict is at ``environ["invarity.verdict"]`` and, in a dry run, the decision at
+``environ["invarity.decision"]``; or use ``invarity.verdict(request)`` and ``invarity.decision(request)``.
 Hooks (``block.allow_if``, ``block.respond``, ``block.on_block``, ``ignore_if``, ``client_ip``)
 receive the WSGI environ.
 """
@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Iterator, List,
 from urllib.parse import quote
 
 from ._access import DECISION_KEY, VERDICT_KEY
-from ._engine import PROXY_BODY_LIMIT, Engine, Request, RequestContext, Status, http_version_of, is_reguard_path, status_line
+from ._engine import PROXY_BODY_LIMIT, Engine, Request, RequestContext, Status, http_version_of, is_invarity_path, status_line
 
 if TYPE_CHECKING:
     from typing_extensions import Unpack
@@ -135,7 +135,7 @@ class _Body:
 
 
 class _Answer:
-    """One of Reguard's own answers (a block, pace, a source map), queued as a summary on close()."""
+    """One of Invarity's own answers (a block, pace, a source map), queued as a summary on close()."""
 
     def __init__(self, body: bytes, ctx: RequestContext) -> None:
         self._body = body
@@ -152,7 +152,7 @@ def _read_body(environ: Dict[str, Any]) -> bytes:
     """
     A report's body, read whole (reports are small) inside the caller's error handling: a visitor who
     leaves mid-upload (the server raises, or the stream ends short of Content-Length) fails this
-    request alone, never reaching Reguard as half a report.
+    request alone, never reaching Invarity as half a report.
     """
     stream = environ.get("wsgi.input")
     if stream is None:
@@ -181,9 +181,9 @@ def _read_body(environ: Dict[str, Any]) -> bytes:
 
 class WSGIMiddleware:
     """
-    Reguard for a WSGI app: serves /_s/*, adds the script tag to HTML pages, verifies the visitor's
-    verdict (``environ["reguard.verdict"]``), optionally blocks, and sends request summaries.
-    Options as in ``reguard.wsgi()``; a mistake raises ``reguard.ConfigError``.
+    Invarity for a WSGI app: serves /_s/*, adds the script tag to HTML pages, verifies the visitor's
+    verdict (``environ["invarity.verdict"]``), optionally blocks, and sends request summaries.
+    Options as in ``invarity.wsgi()``; a mistake raises ``invarity.ConfigError``.
     """
 
     def __init__(self, app: WSGIApp, **options: "Unpack[Options]") -> None:
@@ -204,7 +204,7 @@ class WSGIMiddleware:
         return self._engine.script_tag(nonce)
 
     def status(self) -> Status:
-        """For health endpoints: whether Reguard is on and reachable."""
+        """For health endpoints: whether Invarity is on and reachable."""
         return self._engine.status()
 
     def flush(self) -> None:
@@ -217,13 +217,13 @@ class WSGIMiddleware:
 
     def visitor(self, id: str) -> "VisitorStatus":
         """
-        A visitor by the id in its verdict (``reguard.verdict(request).visitor``), with this
-        middleware's key: see ``reguard.Client.visitor``. Raises ApiError (also when there is no key).
+        A visitor by the id in its verdict (``invarity.verdict(request).visitor``), with this
+        middleware's key: see ``invarity.Client.visitor``. Raises ApiError (also when there is no key).
         """
         return self._engine.client().visitor(id)
 
     def events(self, after: Optional[str] = None, limit: Optional[int] = None, types: "Union[Sequence[EventType], EventType, None]" = None) -> "EventsPage":
-        """The event feed, for polling instead of webhooks: see ``reguard.Client.events``. Raises ApiError."""
+        """The event feed, for polling instead of webhooks: see ``invarity.Client.events``. Raises ApiError."""
         return self._engine.client().events(after=after, limit=limit, types=types)
 
     def __call__(self, environ: Dict[str, Any], start_response: Callable[..., Any]) -> Iterable[bytes]:
@@ -241,8 +241,8 @@ class WSGIMiddleware:
         except Exception as e:
             eng.error(e)
             return self.app(environ, start_response)
-        if is_reguard_path(req.path.decoded):
-            return self._serve_reguard(environ, req, start_response)
+        if is_invarity_path(req.path.decoded):
+            return self._serve_invarity(environ, req, start_response)
         try:
             out = eng.handle(req)
         except Exception as e:
@@ -284,7 +284,7 @@ class WSGIMiddleware:
             raise
         return _Body(result, ctx)
 
-    def _serve_reguard(self, environ: Dict[str, Any], req: Request, start_response: Callable[..., Any]) -> Iterable[bytes]:
+    def _serve_invarity(self, environ: Dict[str, Any], req: Request, start_response: Callable[..., Any]) -> Iterable[bytes]:
         eng = self._engine
         try:
             body = _read_body(environ) if req.method not in ("GET", "HEAD") else None

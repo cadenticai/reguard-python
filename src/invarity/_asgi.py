@@ -1,12 +1,12 @@
 """
-ASGI: FastAPI, Starlette, Quart, Litestar and any other ASGI app (Django: use reguard.django.ReguardMiddleware).
+ASGI: FastAPI, Starlette, Quart, Litestar and any other ASGI app (Django: use invarity.django.InvarityMiddleware).
 
-    app.add_middleware(reguard.ASGIMiddleware)            # FastAPI / Starlette
-    application = reguard.asgi(app)                       # anything else
+    app.add_middleware(invarity.ASGIMiddleware)            # FastAPI / Starlette
+    application = invarity.asgi(app)                       # anything else
 
-The verdict is at ``scope["reguard"]`` and ``scope["state"]["reguard"]`` (Starlette:
-``request.state.reguard``; FastAPI: ``Depends(reguard.fastapi.verdict)``), and in a dry run the
-decision at ``scope["reguard.decision"]``; or use ``reguard.verdict(request)``. Hooks receive the ASGI
+The verdict is at ``scope["invarity"]`` and ``scope["state"]["invarity"]`` (Starlette:
+``request.state.invarity``; FastAPI: ``Depends(invarity.fastapi.verdict)``), and in a dry run the
+decision at ``scope["invarity.decision"]``; or use ``invarity.verdict(request)``. Hooks receive the ASGI
 scope. Only HTTP requests are handled; lifespan and websocket connections pass straight through.
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any, Awaitable, Callable, Dict, List, MutableM
 from urllib.parse import quote
 
 from ._access import SCOPE_DECISION_KEY, SCOPE_VERDICT_KEY, STATE_DECISION_KEY, STATE_VERDICT_KEY
-from ._engine import PROXY_BODY_LIMIT, Decision, Engine, Request, RequestContext, Status, Verdict, http_version_of, is_reguard_path
+from ._engine import PROXY_BODY_LIMIT, Decision, Engine, Request, RequestContext, Status, Verdict, http_version_of, is_invarity_path
 
 if TYPE_CHECKING:
     from typing_extensions import Unpack
@@ -95,9 +95,9 @@ def _decode(headers: Any) -> List[Tuple[str, str]]:
 
 class ASGIMiddleware:
     """
-    Reguard for an ASGI app: serves /_s/*, adds the script tag to HTML pages, verifies the visitor's
-    verdict (``scope["reguard"]``, ``request.state.reguard``), optionally blocks, and sends request
-    summaries. Options as in ``reguard.wsgi()``; a mistake raises ``reguard.ConfigError``.
+    Invarity for an ASGI app: serves /_s/*, adds the script tag to HTML pages, verifies the visitor's
+    verdict (``scope["invarity"]``, ``request.state.invarity``), optionally blocks, and sends request
+    summaries. Options as in ``invarity.wsgi()``; a mistake raises ``invarity.ConfigError``.
     """
 
     def __init__(self, app: ASGIApp, **options: "Unpack[Options]") -> None:
@@ -118,7 +118,7 @@ class ASGIMiddleware:
         return self._engine.script_tag(nonce)
 
     def status(self) -> Status:
-        """For health endpoints: whether Reguard is on and reachable."""
+        """For health endpoints: whether Invarity is on and reachable."""
         return self._engine.status()
 
     def flush(self) -> None:
@@ -131,14 +131,14 @@ class ASGIMiddleware:
 
     def visitor(self, id: str) -> "VisitorStatus":
         """
-        A visitor by the id in its verdict (``request.state.reguard.visitor``), with this middleware's
-        key: see ``reguard.Client.visitor``. Raises ApiError (also when there is no key). Blocking: in
+        A visitor by the id in its verdict (``request.state.invarity.visitor``), with this middleware's
+        key: see ``invarity.Client.visitor``. Raises ApiError (also when there is no key). Blocking: in
         async code, call it from a thread (``await asyncio.to_thread(mw.visitor, vid)``).
         """
         return self._engine.client().visitor(id)
 
     def events(self, after: Optional[str] = None, limit: Optional[int] = None, types: "Union[Sequence[EventType], EventType, None]" = None) -> "EventsPage":
-        """The event feed, for polling instead of webhooks: see ``reguard.Client.events``. Raises ApiError. Blocking, like ``visitor``."""
+        """The event feed, for polling instead of webhooks: see ``invarity.Client.events``. Raises ApiError. Blocking, like ``visitor``."""
         return self._engine.client().events(after=after, limit=limit, types=types)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -159,8 +159,8 @@ class ASGIMiddleware:
             eng.error(e)
             await self.app(scope, receive, send)
             return
-        if is_reguard_path(req.path.decoded):
-            await self._serve_reguard(req, receive, send)
+        if is_invarity_path(req.path.decoded):
+            await self._serve_invarity(req, receive, send)
             return
         try:
             out = eng.handle(req)
@@ -220,7 +220,7 @@ class ASGIMiddleware:
             raise
         ctx.finish()
 
-    async def _serve_reguard(self, req: Request, receive: Receive, send: Send) -> None:
+    async def _serve_invarity(self, req: Request, receive: Receive, send: Send) -> None:
         eng = self._engine
         try:
             body: Optional[bytes] = None
