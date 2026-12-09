@@ -181,7 +181,15 @@ FORGED = {
     "x-reguard-site": "forged.AAAAAAAAAAAAAAAA",
     "x-reguard-visitor": "forged.AAAAAAAAAAAAAAAA",
     "x-reguard-anything": "1",
-    "x-custom": "kept",
+    "x-custom": "app-own",
+    # An app's or proxy's own headers can carry the address or the person under any name (0.15.1).
+    "x-albie-visitor": "203.0.113.7",
+    "x-user-email": "kid@example.com",
+    "cf-ray": "8a1b2c3d4e5f6789-EWR",
+    # What Invarity reads to tell a browser from a tool still goes.
+    "accept-language": "en-US,en;q=0.9",
+    "sec-fetch-mode": "cors",
+    "sec-ch-ua-platform": '"macOS"',
 }
 
 
@@ -204,7 +212,10 @@ class TestReservedHeaders:
             "x-invarity-site": f"shop.{mac('prefix:shop')}",
             "x-invarity-visitor": f"{h}.{mac(f'visitor-header:{h}')}",
         }
-        assert sent["x-custom"] == "kept"
+        # 0.15.1: only the headers Invarity reads leave the server; the app's own never do.
+        assert not {"x-custom", "x-albie-visitor", "x-user-email", "cf-ray"} & set(sent)
+        assert "203.0.113.7" not in json.dumps(sent) and "kid@example.com" not in json.dumps(sent)
+        assert (sent["accept-language"], sent["sec-fetch-mode"], sent["sec-ch-ua-platform"]) == ("en-US,en;q=0.9", "cors", '"macOS"')
 
 
 BODY = json.dumps({"id": "evt_1", "type": "ping", "created": 1_800_000_000, "site": "shop", "data": {}})

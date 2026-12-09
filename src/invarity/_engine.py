@@ -107,34 +107,19 @@ Answer = Tuple[int, List[Tuple[str, str]], bytes]
 # Never passed to Invarity: connection-level headers, and the visitor's credentials for your site.
 # Accept-Encoding goes only through the built-in transport, which hands the answer over as it came
 # (see Engine.proxy).
-NOT_FORWARDED = frozenset(
-    [
-        "connection",
-        "keep-alive",
-        "proxy-authenticate",
-        "proxy-authorization",
-        "te",
-        "trailer",
-        "transfer-encoding",
-        "upgrade",
-        "host",
-        "content-length",
-        "expect",
-        "accept-encoding",
-        "cookie",
-        "authorization",
-    ]
-)
+FORWARDED = frozenset({"accept", "accept-language", "cache-control", "content-type", "dnt", "if-modified-since", "if-none-match", "next-router-prefetch", "origin", "pragma", "priority", "purpose", "rsc", "sec-gpc", "sec-purpose", "upgrade-insecure-requests", "user-agent", "x-requested-with"})
+
+
+def forwarded_to_invarity(name: str) -> bool:
+    """Whether a request header goes to Invarity with /_s/*: the same list as FORWARDED in the Node SDK."""
+    return name in FORWARDED or name.startswith("sec-ch-") or name.startswith("sec-fetch-")
+
+
 # Dropped from Invarity's answers on /_s/*: Set-Cookie is passed on separately (every one of them), the
 # length is counted again, and Date and Server are your server's to send (Werkzeug, uvicorn, gunicorn
 # add their own: passed on, they went out twice). WSGI servers also refuse hop-by-hop headers from the app.
 STRIP_FROM_RESPONSE = frozenset(
     ["content-length", "transfer-encoding", "connection", "keep-alive", "set-cookie", "proxy-authenticate", "proxy-authorization", "te", "trailer", "trailers", "upgrade", "date", "server"]
-)
-# Headers that carry the visitor's address or where it is: never passed to Invarity.
-ADDRESS_HEADER = re.compile(
-    r"^(?:x-forwarded-for|forwarded|x-real-ip|x-original-forwarded-for|x-envoy-external-address|x-nf-client-connection-ip|x-vercel-forwarded-for|x-vercel-proxied-for|fly-client-ip)\Z"
-    r"|client-?ip|connecting-ip|^cf-ip|^cf-(?:region|metro|postal|timezone)|^x-vercel-ip-|^cloudfront-viewer-|^x-appengine-(?:user-ip|city|country|region)"
 )
 _SID = re.compile(r"[\w-]{1,64}", re.ASCII)
 _HTML = re.compile("^" + _S + "*text/html", re.I)
@@ -1665,11 +1650,13 @@ class Engine:
     # -- serving /_s/* ----------------------------------------------------------------------------
 
     def headers_for_invarity(self, req: Request) -> Dict[str, str]:
-        """The request headers Invarity may see on /_s/*: no credentials, no address headers, no x-invarity-* (or x-reguard-*) from outside."""
+        """The request headers Invarity may see on /_s/* (0.15.1: an allowlist, FORWARDED). Everything
+        else stays on your server: other cookies, credentials, and your app's and proxies' own headers,
+        which can carry a visitor's address or identity under any name."""
         out: Dict[str, str] = {}
         for name, value in req.headers.items():
-            # ":" = HTTP/2 pseudo-headers; x-invarity-* and x-reguard-* (their names before 0.15) are ours to set, never a visitor's.
-            if name in NOT_FORWARDED or name.startswith(":") or is_reserved_header(name) or name == "referer" or ADDRESS_HEADER.search(name):
+            # The referer goes as its origin, the cookie as Invarity's own, the address as a keyed hash (below).
+            if not forwarded_to_invarity(name):
                 continue
             if _BAD_HEADER_VALUE.search(value):
                 continue  # a value HTTP can't carry: left out rather than fail the request

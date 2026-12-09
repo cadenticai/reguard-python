@@ -484,7 +484,25 @@ _DIGITS = re.compile(r"\d+", re.ASCII)
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 _HEX16 = re.compile(r"[0-9a-f]{16,}", re.I)
 _EMAILISH = re.compile(r"@|%40", re.I)
-_OPAQUE = re.compile(r"(?=(?:.*\d){2})(?=(?:.*[a-z]){2})[a-z0-9_-]{16,}", re.I | re.ASCII)
+_TOKEN_CHARS = re.compile(r"[A-Za-z0-9_-]{16,}", re.ASCII)
+_DOTTED = re.compile(r"[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]{10,}){1,2}", re.ASCII)
+_ENCODED_CHARS = re.compile(r"[A-Za-z0-9_%=+-]{16,}", re.ASCII)
+_ENCODED_MARK = re.compile(r"=|%2[bf]|%3d", re.I)
+
+
+def _opaque(s: str) -> bool:
+    """A long opaque token: the same rule as opaque() in packages/shared/src/exchange.ts."""
+    if _DOTTED.fullmatch(s):
+        return True
+    if _ENCODED_CHARS.fullmatch(s) and _ENCODED_MARK.search(s):
+        return True
+    if not _TOKEN_CHARS.fullmatch(s):
+        return False
+    digits = sum(c.isdigit() for c in s)
+    letters = sum(("a" <= c <= "z") or ("A" <= c <= "Z") for c in s)
+    upper = any("A" <= c <= "Z" for c in s)
+    lower = any("a" <= c <= "z" for c in s)
+    return (digits > 1 and letters > 1) or (upper and lower) or (digits > 0 and letters > 1 and "-" not in s)
 
 
 def normalize_endpoint(path: str) -> str:
@@ -499,7 +517,7 @@ def normalize_endpoint(path: str) -> str:
             return ":hex"
         if _EMAILISH.search(s):
             return ":email"
-        if _OPAQUE.fullmatch(s):
+        if _opaque(s):
             return ":id"
         return s
 

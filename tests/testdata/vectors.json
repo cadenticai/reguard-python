@@ -706,6 +706,46 @@
       "out": "/t/:id"
     },
     {
+      "input": "/guardian/qWeRtYuIoPaSdFgHjKl_",
+      "out": "/guardian/:id"
+    },
+    {
+      "input": "/invite/xkcdpqrsTuvwXyzaBcDe",
+      "out": "/invite/:id"
+    },
+    {
+      "input": "/invite/k7xmqpzrtvwbnhgfdsla",
+      "out": "/invite/:id"
+    },
+    {
+      "input": "/r/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+      "out": "/r/:id"
+    },
+    {
+      "input": "/s/aGVsbG8gd29ybGQgYmFzZTY0IQ%3D%3D",
+      "out": "/s/:id"
+    },
+    {
+      "input": "/s/YWJjZGVmZ2hpamtsbW5vcA==",
+      "out": "/s/:id"
+    },
+    {
+      "input": "/docs/getting-started-with-invarity",
+      "out": "/docs/getting-started-with-invarity"
+    },
+    {
+      "input": "/blog/what-we-learned-building-agents",
+      "out": "/blog/what-we-learned-building-agents"
+    },
+    {
+      "input": "/files/report.final.pdf",
+      "out": "/files/report.final.pdf"
+    },
+    {
+      "input": "/chapter1introduction",
+      "out": "/:id"
+    },
+    {
       "input": "/plain/segment",
       "out": "/plain/segment"
     },
@@ -5265,7 +5305,6 @@
         "referer": "https://shop.example/",
         "sec-fetch-dest": "script",
         "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "x-custom": "kept",
         "x-invarity-site": "site_vec1.YwlNCQ2qoJcJBvCr",
         "x-invarity-visitor": "Lqpg1xTm1l7vuK2Vh-wuq-.bz_-5KN5Ator5O1L"
       },
@@ -5277,7 +5316,7 @@
           "set-cookie": [
             "_s=newsid; Path=/; HttpOnly"
           ],
-          "date": "Tue, 08 Dec 2026 18:00:55 GMT",
+          "date": "Wed, 09 Dec 2026 05:30:16 GMT",
           "connection": "keep-alive",
           "keep-alive": "timeout=5",
           "transfer-encoding": "chunked"
@@ -5294,7 +5333,6 @@
         "referer": "https://shop.example/",
         "sec-fetch-dest": "script",
         "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "x-custom": "kept",
         "x-invarity-site": "site_vec1.YwlNCQ2qoJcJBvCr",
         "x-invarity-visitor": "-.Su5afabPTm59-vtd"
       }
@@ -5395,7 +5433,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796752855874,
+              "at": 1796794216705,
               "method": "GET",
               "url": "/products/:n?ref=&utm_source=",
               "item": "EQSQYOIX3UDCQOXe",
@@ -5431,7 +5469,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796752855875,
+              "at": 1796794216705,
               "method": "GET",
               "url": "/api/items?page=&q=&cb=",
               "item": "bb5M4uAcUsxex9_w",
@@ -5485,7 +5523,7 @@
               "internal": true
             },
             {
-              "at": 1796752855875,
+              "at": 1796794216706,
               "method": "GET",
               "url": "/.env",
               "item": "GRD3wb1mRPtrqk1L",
@@ -5524,7 +5562,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796752855876,
+              "at": 1796794216706,
               "method": "GET",
               "url": "",
               "item": "EQSQYOIX3UDCQOXe",
@@ -5563,7 +5601,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796752855876,
+              "at": 1796794216707,
               "method": "GET",
               "url": "",
               "item": "bb5M4uAcUsxex9_w",
@@ -5620,7 +5658,7 @@
               "internal": true
             },
             {
-              "at": 1796752855876,
+              "at": 1796794216707,
               "method": "GET",
               "url": "",
               "item": "GRD3wb1mRPtrqk1L",
@@ -5663,7 +5701,7 @@
           "events": [
             {
               "sid": "sid_abc",
-              "at": 1796752855877,
+              "at": 1796794216707,
               "method": "GET",
               "url": "",
               "traits": {
@@ -5701,7 +5739,7 @@
             },
             {
               "sid": "sid_abc",
-              "at": 1796752855877,
+              "at": 1796794216708,
               "method": "GET",
               "url": "",
               "traits": {

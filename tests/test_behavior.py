@@ -103,7 +103,7 @@ QUIET = {"requests": False}  # no summaries
 def test_site_and_exports() -> None:
     assert invarity.wsgi(lambda e, s: [], key=KEY, collect=QUIET).site == "shop"
     assert invarity.asgi(lambda *a: None, key=KEY, collect=QUIET).site == "shop"
-    assert invarity.__version__ == "0.15.0"
+    assert invarity.__version__ == "0.15.1"
 
 
 class TestServingInvarity:
